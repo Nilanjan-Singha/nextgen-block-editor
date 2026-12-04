@@ -929,8 +929,8 @@ export function blocksToHtml(data: EditorJSData | null | undefined): string {
       }
       if (block.type === 'cover') {
         const bg = d.coverUrl
-          ? `url("${escHtml(d.coverUrl)}") center / cover no-repeat`
-          : escHtml(d.gradient || 'linear-gradient(135deg, #27272a 0%, #52525b 100%)');
+          ? `url('${escHtml(d.coverUrl)}') center / cover no-repeat`
+          : escHtml(d.gradient || 'var(--ng-muted, #f4f4f5)');
         const icon = d.icon
           ? `<div class="editor-cover-icon">${escHtml(d.icon)}</div>`
           : '';

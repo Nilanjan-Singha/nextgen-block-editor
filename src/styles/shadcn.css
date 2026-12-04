@@ -4425,3 +4425,735 @@ html[data-ng-theme] body {
   padding-bottom: 10px;
   opacity: 0.85;
 }
+
+
+/* -- v1.0.0 Coupled Preview, Uniform Block Menus & Polish ----------- */
+/* ── Coupled BlockRenderer Preview Inside BlockEditor ───────────── */
+.nextgen-editor-shell .ng-collapse-btn {
+  display: none !important;
+}
+
+.nextgen-editor-shell .ce-block__content.is-coupled-settled > *:not(.ng-coupled-preview) {
+  display: none !important;
+}
+
+.ng-coupled-preview {
+  position: relative;
+  border: 1px solid transparent;
+  border-radius: var(--ng-radius, 8px);
+  padding: 2px;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.ng-coupled-preview:hover {
+  border-color: var(--ng-border, #e4e4e7);
+}
+
+.ng-coupled-preview.is-drop-target {
+  border-color: var(--ng-foreground, #18181b) !important;
+  border-style: dashed !important;
+  background: color-mix(in srgb, var(--ng-accent, #f4f4f5) 60%, transparent);
+}
+
+.ng-coupled-edit-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 15;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: color-mix(in srgb, var(--ng-background, #fff) 90%, transparent);
+  color: var(--ng-foreground, #18181b);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.ng-coupled-preview:hover .ng-coupled-edit-btn {
+  opacity: 1;
+}
+
+/* ── Smooth Edit <-> Preview Transitions & Empty Block Placeholders ─ */
+@keyframes ngCoupledReveal {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.nextgen-editor-shell .ce-block__content:not(.is-coupled-settled) > *:not(.ng-coupled-preview) {
+  animation: ngCoupledReveal 180ms ease;
+}
+
+.nextgen-editor-shell .ce-block__content.is-coupled-settled > .ng-coupled-preview {
+  display: block;
+  width: 100%;
+  animation: ngCoupledReveal 200ms ease;
+}
+
+.ng-coupled-render-target {
+  display: block;
+  width: 100%;
+}
+
+.ng-coupled-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1px dashed var(--ng-border, #d4d4d8);
+  border-radius: var(--ng-radius, 8px);
+  background: var(--ng-muted, #f4f4f5);
+  color: var(--ng-foreground, #18181b);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ng-coupled-placeholder span {
+  font-size: 12px;
+  color: var(--ng-muted-foreground, #71717a);
+}
+
+.ng-coupled-preview.is-placeholder {
+  border-style: dashed;
+  border-color: var(--ng-border, #d4d4d8);
+}
+
+/* ── Quote Block Rendering (Editor + BlockRenderer) ──────────────── */
+.nextgen-editor-article blockquote:not(.editor-social-card),
+.ng-coupled-preview blockquote:not(.editor-social-card) {
+  margin: 18px 0;
+  padding: 14px 18px;
+  border-left: 3px solid var(--ng-foreground, #18181b);
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 55%, transparent);
+  border-radius: 0 var(--ng-radius, 8px) var(--ng-radius, 8px) 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ng-foreground, #18181b);
+}
+
+.nextgen-editor-article blockquote:not(.editor-social-card) cite,
+.ng-coupled-preview blockquote:not(.editor-social-card) cite {
+  display: block;
+  margin-top: 8px;
+  font-size: 13px;
+  font-style: normal;
+  color: var(--ng-muted-foreground, #71717a);
+}
+
+.nextgen-editor-article blockquote:not(.editor-social-card) cite::before,
+.ng-coupled-preview blockquote:not(.editor-social-card) cite::before {
+  content: '— ';
+}
+
+.nextgen-editor-shell .cdx-quote {
+  margin: 10px 0;
+  padding: 12px 16px;
+  border-left: 3px solid var(--ng-foreground, #18181b);
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 45%, transparent);
+  border-radius: 0 var(--ng-radius, 8px) var(--ng-radius, 8px) 0;
+}
+
+.nextgen-editor-shell .cdx-quote__text {
+  min-height: 28px;
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ng-foreground, #18181b);
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+.nextgen-editor-shell .cdx-quote__caption {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ng-muted-foreground, #71717a);
+  border: none !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* ── Between-Block '+' Inserter & Block Toolbar Z-Index ─────────── */
+.nextgen-editor-shell .ce-toolbar {
+  z-index: 30;
+}
+
+.nextgen-editor-shell .ce-block {
+  position: relative;
+}
+
+.ng-between-add-btn {
+  position: absolute;
+  left: 50%;
+  bottom: -10px;
+  transform: translateX(-50%) scale(0.9);
+  z-index: 22;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--ng-border, #d4d4d8);
+  background: var(--ng-background, #ffffff);
+  color: var(--ng-muted-foreground, #71717a);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: opacity 140ms ease, transform 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.nextgen-editor-shell .ce-block:hover > .ng-between-add-btn,
+.ng-between-add-btn:focus-visible {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.ng-between-add-btn:hover {
+  color: var(--ng-foreground, #18181b);
+  border-color: var(--ng-foreground, #18181b);
+}
+
+/* ── Changelog Dropdown Colors ──────────────────────────────────── */
+.editor-changelog-select.is-added {
+  background: #dcfce7 !important;
+  color: #166534 !important;
+  border-color: #86efac !important;
+  font-weight: 600;
+}
+
+.editor-changelog-select.is-changed {
+  background: #dbeafe !important;
+  color: #1e40af !important;
+  border-color: #93c5fd !important;
+  font-weight: 600;
+}
+
+.editor-changelog-select.is-fixed {
+  background: #f3e8ff !important;
+  color: #6b21a8 !important;
+  border-color: #d8b4fe !important;
+  font-weight: 600;
+}
+
+.editor-changelog-select option[value='added'] {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.editor-changelog-select option[value='changed'] {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.editor-changelog-select option[value='fixed'] {
+  background: #f3e8ff;
+  color: #6b21a8;
+}
+
+/* ── Image & GIF Align / Size Options in Block Menu ─────────────── */
+.ng-popover-item-grouped {
+  display: none !important;
+}
+
+.ng-popover-media-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--ng-border, #e4e4e7);
+}
+
+.ng-popover-media-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ng-popover-media-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ng-muted-foreground, #71717a);
+}
+
+.ng-popover-media-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--ng-muted, #f4f4f5);
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.ng-img-opt-btn {
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 500;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ng-foreground, #18181b);
+  cursor: pointer;
+}
+
+.ng-img-opt-btn:hover {
+  background: var(--ng-background, #ffffff);
+}
+
+.ng-img-opt-btn.is-active {
+  background: var(--ng-background, #ffffff);
+  border-color: var(--ng-border, #d4d4d8);
+  font-weight: 600;
+}
+
+[data-img-align='left'] img,
+[data-img-align='left'] figure {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+[data-img-align='center'] img,
+[data-img-align='center'] figure {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+[data-img-align='right'] img,
+[data-img-align='right'] figure {
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+[data-img-size='small'] img,
+[data-img-size='small'] figure {
+  max-width: 240px !important;
+}
+
+[data-img-size='medium'] img,
+[data-img-size='medium'] figure {
+  max-width: 400px !important;
+}
+
+[data-img-size='large'] img,
+[data-img-size='large'] figure {
+  max-width: 560px !important;
+}
+
+[data-img-size='full'] img,
+[data-img-size='full'] figure {
+  max-width: 100% !important;
+}
+
+.custom-media-preview img,
+.ng-coupled-render-target img,
+.ng-renderer-with-prefs img {
+  display: block;
+}
+
+.ng-renderer-with-prefs .ng-reading-progress {
+  display: none;
+}
+
+/* ── Clean Cover Header (No Gradients, Mini Square Icon) ────────── */
+.editor-cover-presets {
+  display: none !important;
+}
+
+.editor-cover-banner:not([style*='url(']) {
+  background: var(--ng-muted, #f4f4f5) !important;
+  border-bottom: 1px solid var(--ng-border, #e4e4e7);
+}
+
+.editor-cover-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-cover-controls input[type='text'] {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  max-width: 34px !important;
+  flex: 0 0 34px !important;
+  padding: 0 !important;
+  border-radius: 8px !important;
+  text-align: center !important;
+}
+
+.editor-cover-icon {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  max-width: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 10px !important;
+  padding: 0 !important;
+}
+
+/* ── Simple Mode (Classic Toolbar) Single-Line & Block Menu ─────── */
+.nextgen-editor-shell .ng-classic-toolbar {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  gap: 2px;
+  padding: 4px 8px;
+  width: max-content;
+  max-width: 100%;
+}
+
+.nextgen-editor-shell .ng-classic-toolbar > * {
+  flex-shrink: 0;
+}
+
+.nextgen-editor-shell .ng-classic-toolbar .ng-ct-btn {
+  min-width: 24px;
+  height: 26px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+
+.nextgen-editor-shell .ng-classic-toolbar .ng-ct-select {
+  height: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+
+.nextgen-editor-shell .ng-classic-toolbar .ng-ct-insert-btn {
+  height: 26px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.nextgen-editor-shell .ng-classic-toolbar .ng-ct-sep {
+  margin: 0 2px;
+}
+
+.nextgen-editor-shell .ng-ct-menu {
+  z-index: 60;
+}
+
+/* Keep the per-block '+' and '⋮⋮' block menu visible in Simple Mode */
+.nextgen-editor-shell[data-ng-font] .ce-toolbar,
+.nextgen-editor-shell[data-ng-font] .ce-toolbar__actions {
+  display: inline-flex !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
+  z-index: 35 !important;
+}
+
+/* ── Square Color Boxes (Swatches & Color Inputs) ───────────────── */
+.nextgen-editor-shell .ng-inline-swatch,
+.ce-inline-toolbar .ng-inline-swatch {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  flex: 0 0 20px !important;
+  aspect-ratio: 1 / 1;
+  border-radius: 4px !important;
+  padding: 0 !important;
+}
+
+.nextgen-editor-shell input[type='color'],
+.ng-settings-modal input[type='color'],
+.ng-classic-toolbar input[type='color'] {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  flex: 0 0 26px !important;
+  aspect-ratio: 1 / 1;
+  padding: 2px !important;
+  border-radius: 6px !important;
+  border: 1px solid var(--ng-border, #d4d4d8) !important;
+  background: var(--ng-background, #ffffff) !important;
+  cursor: pointer;
+}
+
+/* ── Uniform Block Menu Add-On Visuals (data-menu-*) ────────────── */
+[data-menu-align='left'],
+[data-menu-align='left'] .ce-paragraph,
+[data-menu-align='left'] .ce-header,
+[data-menu-align='left'] .cdx-quote__text {
+  text-align: left;
+}
+
+[data-menu-align='center'],
+[data-menu-align='center'] .ce-paragraph,
+[data-menu-align='center'] .ce-header,
+[data-menu-align='center'] .cdx-quote__text {
+  text-align: center;
+}
+
+[data-menu-align='right'],
+[data-menu-align='right'] .ce-paragraph,
+[data-menu-align='right'] .ce-header,
+[data-menu-align='right'] .cdx-quote__text {
+  text-align: right;
+}
+
+[data-menu-align='left'] > .nextgen-editor-article > div:last-child > * {
+  margin-left: 0 !important;
+  margin-right: auto !important;
+}
+
+[data-menu-align='center'] > .nextgen-editor-article > div:last-child > * {
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+[data-menu-align='right'] > .nextgen-editor-article > div:last-child > * {
+  margin-left: auto !important;
+  margin-right: 0 !important;
+}
+
+[data-menu-align='left'] .editor-badges-row,
+[data-menu-align='left'] .editor-tags-row,
+[data-menu-align='left'] .editor-button-wrap,
+[data-menu-align='left'] .editor-hotkey-row {
+  justify-content: flex-start;
+}
+
+[data-menu-align='center'] .editor-badges-row,
+[data-menu-align='center'] .editor-tags-row,
+[data-menu-align='center'] .editor-button-wrap,
+[data-menu-align='center'] .editor-hotkey-row {
+  justify-content: center;
+}
+
+[data-menu-align='right'] .editor-badges-row,
+[data-menu-align='right'] .editor-tags-row,
+[data-menu-align='right'] .editor-button-wrap,
+[data-menu-align='right'] .editor-hotkey-row {
+  justify-content: flex-end;
+}
+
+[data-menu-size='small'] .editor-video-block,
+[data-menu-size='small'] .editor-carousel,
+[data-menu-size='small'] .editor-compare {
+  max-width: 320px;
+}
+
+[data-menu-size='medium'] .editor-video-block,
+[data-menu-size='medium'] .editor-carousel,
+[data-menu-size='medium'] .editor-compare {
+  max-width: 480px;
+}
+
+[data-menu-size='large'] .editor-video-block,
+[data-menu-size='large'] .editor-carousel,
+[data-menu-size='large'] .editor-compare {
+  max-width: 640px;
+}
+
+[data-menu-size='full'] .editor-video-block,
+[data-menu-size='full'] .editor-carousel,
+[data-menu-size='full'] .editor-compare {
+  max-width: 100%;
+}
+
+[data-menu-size='small'] .editor-badges-row > *,
+[data-menu-size='small'] .editor-tags-row > * {
+  font-size: 11px !important;
+  padding: 2px 7px !important;
+}
+
+[data-menu-size='medium'] .editor-badges-row > *,
+[data-menu-size='medium'] .editor-tags-row > * {
+  font-size: 13px !important;
+  padding: 4px 10px !important;
+}
+
+[data-menu-size='small'] .editor-emoji-block {
+  font-size: 20px !important;
+}
+
+[data-menu-size='medium'] .editor-emoji-block {
+  font-size: 28px !important;
+}
+
+[data-menu-size='large'] .editor-emoji-block {
+  font-size: 40px !important;
+}
+
+[data-menu-cols='2'] .editor-gallery,
+[data-menu-cols='2'] .editor-cards-grid,
+[data-menu-cols='2'] .editor-bento {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+[data-menu-cols='3'] .editor-gallery,
+[data-menu-cols='3'] .editor-cards-grid,
+[data-menu-cols='3'] .editor-bento {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+[data-menu-cols='4'] .editor-gallery {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+[data-menu-cols='2'] .editor-masonry {
+  column-count: 2 !important;
+}
+
+[data-menu-cols='3'] .editor-masonry {
+  column-count: 3 !important;
+}
+
+[data-menu-cols='4'] .editor-masonry {
+  column-count: 4 !important;
+}
+
+[data-menu-gap='tight'] .editor-gallery,
+[data-menu-gap='tight'] .editor-cards-grid,
+[data-menu-gap='tight'] .editor-bento {
+  gap: 6px !important;
+}
+
+[data-menu-gap='normal'] .editor-gallery,
+[data-menu-gap='normal'] .editor-cards-grid,
+[data-menu-gap='normal'] .editor-bento {
+  gap: 12px !important;
+}
+
+[data-menu-gap='wide'] .editor-gallery,
+[data-menu-gap='wide'] .editor-cards-grid,
+[data-menu-gap='wide'] .editor-bento {
+  gap: 20px !important;
+}
+
+[data-menu-gap='tight'] .editor-masonry {
+  column-gap: 6px !important;
+}
+
+[data-menu-gap='wide'] .editor-masonry {
+  column-gap: 20px !important;
+}
+
+[data-menu-density='compact'] .editor-grid-card,
+[data-menu-density='compact'] .editor-bento-tile,
+[data-menu-density='compact'] .editor-timeline-item,
+[data-menu-density='compact'] .editor-step-item,
+[data-menu-density='compact'] .editor-changelog-list li {
+  padding-top: 6px !important;
+  padding-bottom: 6px !important;
+  font-size: 12.5px;
+}
+
+[data-menu-width='standard'] {
+  max-width: 680px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+[data-menu-width='wide'] {
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+[data-menu-width='full'],
+[data-menu-width='full'] .nextgen-editor-article > div > * {
+  width: 100%;
+  max-width: 100%;
+}
+
+[data-menu-wrap='scroll'] pre,
+[data-menu-wrap='scroll'] code {
+  white-space: pre !important;
+  overflow-x: auto !important;
+}
+
+[data-menu-wrap='wrap'] pre,
+[data-menu-wrap='wrap'] code {
+  white-space: pre-wrap !important;
+  word-break: break-word !important;
+}
+
+[data-menu-height='compact'] .excalidraw-canvas-wrap,
+[data-menu-height='compact'] .excalidraw-tool {
+  max-height: 260px;
+}
+
+[data-menu-height='standard'] .excalidraw-canvas-wrap {
+  min-height: 380px;
+}
+
+[data-menu-height='tall'] .excalidraw-canvas-wrap {
+  min-height: 520px;
+}
+
+[data-menu-style='bordered'] table th,
+[data-menu-style='bordered'] table td {
+  border: 1px solid var(--ng-border, #e4e4e7);
+}
+
+[data-menu-style='striped'] table tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 60%, transparent);
+}
+
+[data-menu-style='striped'] .editor-stat-card {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+[data-menu-style='outline'] .editor-cta-btn,
+[data-menu-style='outline'] .editor-button-link {
+  background: transparent !important;
+  color: var(--ng-foreground, #18181b) !important;
+  border: 1px solid var(--ng-border, #d4d4d8) !important;
+}
+
+[data-menu-style='ghost'] .editor-cta-btn,
+[data-menu-style='ghost'] .editor-button-link {
+  background: transparent !important;
+  color: var(--ng-foreground, #18181b) !important;
+  border-color: transparent !important;
+}
+
+[data-menu-style='compact'] .editor-audio-card,
+[data-menu-style='compact'] .editor-bookmark-card,
+[data-menu-style='compact'] .cdx-attaches {
+  padding: 8px 12px !important;
+  gap: 8px !important;
+}
+
+[data-menu-style='line'] .ce-delimiter::before,
+[data-menu-style='line'] .editor-delimiter {
+  content: '';
+  display: block;
+  width: 100%;
+  border-top: 1px solid var(--ng-border, #d4d4d8);
+}
+
+[data-menu-style='stars'] .ce-delimiter::before {
+  content: '★  ★  ★' !important;
+}
+
+[data-menu-state='collapsed'] .editor-spoiler-body {
+  display: none !important;
+}
+
+[data-menu-state='open'] .editor-spoiler-body {
+  display: block !important;
+  filter: none !important;
+}

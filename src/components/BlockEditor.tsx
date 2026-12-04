@@ -16,6 +16,7 @@ import {
 } from '../utils/popoverCategories';
 import { attachEmojiSidePicker } from '../utils/emojiSidePicker';
 import { attachCompactCollapseBars } from '../utils/compactBlocks';
+import { attachCoupledBlockRenderer } from '../utils/coupledPreview';
 import { ClassicToolbar } from './ClassicToolbar';
 import {
   SettingsModal,
@@ -35,6 +36,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
       accessNoticeText,
       showStats = true,
       showAiBar = false,
+      coupledPreview = true,
       onAiRequest,
       className,
       onReady,
@@ -206,8 +208,42 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
 
       let cancelled = false;
       const detachCategories = attachPopoverCategoryHeaders(holder);
-      const detachCompact = attachCompactCollapseBars(holder);
+      const detachCompact = coupledPreview ? () => {} : attachCompactCollapseBars(holder);
       const detachEmoji = attachEmojiSidePicker(holder);
+      const coupledHandleRef: React.RefObject<BlockEditorHandle | null> = {
+        current: {
+          save: async () => {
+            if (!editorRef.current) return null;
+            await editorRef.current.isReady;
+            const saved = await editorRef.current.save();
+            const filteredBlocks = (saved.blocks || []).filter(
+              (b) => !['settings', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+            );
+            const typed = { ...saved, blocks: filteredBlocks } as unknown as EditorJSData;
+            latestDocRef.current = typed;
+            return typed;
+          },
+          undo: () => undoRef.current?.undo?.(),
+          redo: () => undoRef.current?.redo?.(),
+        },
+      };
+      const detachCoupled = coupledPreview
+        ? attachCoupledBlockRenderer(
+            shellRef.current || holder,
+            () => latestDocRef.current,
+            coupledHandleRef,
+            async (mutator) => {
+              const inst = editorRef.current;
+              if (!inst) return;
+              await inst.isReady;
+              const saved = (await inst.save()) as unknown as EditorJSData;
+              const next = mutator(saved);
+              latestDocRef.current = next;
+              await inst.render(next as unknown as OutputData);
+              onChangeRef.current?.(next);
+            }
+          )
+        : () => {};
 
       const effectiveTools = Array.from(new Set([...effectiveSelectedTools, 'settings']));
 
@@ -280,6 +316,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         cancelled = true;
         detachCategories();
         detachCompact();
+        detachCoupled();
         detachEmoji();
         const toDestroy = editorRef.current;
         editorRef.current = null;

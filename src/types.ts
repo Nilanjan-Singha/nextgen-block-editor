@@ -30,6 +30,12 @@ export interface BlockEditorProps {
   accessNoticeText?: string;
   showStats?: boolean;
   showAiBar?: boolean;
+  /**
+   * When true (default), settled blocks render live via BlockRenderer inline inside the editor,
+   * with smooth edit/preview transitions, between-block '+' inserters, uniform '⋮⋮' block menus,
+   * keyboard shortcuts, and drag-and-drop/paste media support.
+   */
+  coupledPreview?: boolean;
   onAiRequest?: (params: {
     mode: 'continue' | 'ask';
     prompt: string;
@@ -45,4 +51,8 @@ export interface BlockRendererProps {
   data: EditorJSData | null | undefined;
   theme?: string;
   className?: string;
+  /** Render visual placeholders (placehold.co, GIF, YouTube embed) for empty media blocks. Defaults to true. */
+  showPlaceholders?: boolean;
+  /** Apply persisted block menu preferences (align, size, columns, width, etc.) from localStorage. Defaults to true. */
+  applyStoredPrefs?: boolean;
 }
