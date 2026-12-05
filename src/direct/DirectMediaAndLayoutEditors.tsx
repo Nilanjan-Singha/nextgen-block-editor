@@ -828,6 +828,18 @@ const DirectSlidesEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
 
   return (
     <div className="ng-dp-slide-deck ng-dp-preview-toggle-host">
+      <div className="ng-dp-topbar" style={{ marginBottom: 8 }}>
+        <span className="ng-dp-muted" style={{ fontSize: 12, fontWeight: 600 }}>
+          Slide {safe + 1} of {slides.length}
+        </span>
+        <button
+          type="button"
+          className={`ng-dp-edit-toggle ${editing ? 'is-editing' : ''}`}
+          onClick={() => setEditing((v) => !v)}
+        >
+          {editing ? 'Done' : 'Edit'}
+        </button>
+      </div>
       <div className="ng-dp-slide-stage" onClick={() => !editing && setEditing(true)}>
         {editing ? (
           <>
@@ -867,41 +879,32 @@ const DirectSlidesEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
             Next →
           </button>
         </div>
-        <div className="ng-dp-pills">
-          {editing && (
-            <>
+        {editing && (
+          <div className="ng-dp-pills">
+            <button
+              type="button"
+              className="ng-dp-pill is-dashed"
+              onClick={() => {
+                onChange({ ...data, slides: [...slides, { title: `Slide ${slides.length + 1}`, body: '' }] });
+                setIdx(slides.length);
+              }}
+            >
+              + Slide
+            </button>
+            {slides.length > 1 && (
               <button
                 type="button"
-                className="ng-dp-pill is-dashed"
+                className="ng-dp-pill"
                 onClick={() => {
-                  onChange({ ...data, slides: [...slides, { title: `Slide ${slides.length + 1}`, body: '' }] });
-                  setIdx(slides.length);
+                  onChange({ ...data, slides: slides.filter((_, i) => i !== safe) });
+                  setIdx(Math.max(0, safe - 1));
                 }}
               >
-                + Slide
+                ×
               </button>
-              {slides.length > 1 && (
-                <button
-                  type="button"
-                  className="ng-dp-pill"
-                  onClick={() => {
-                    onChange({ ...data, slides: slides.filter((_, i) => i !== safe) });
-                    setIdx(Math.max(0, safe - 1));
-                  }}
-                >
-                  ×
-                </button>
-              )}
-            </>
-          )}
-          <button
-            type="button"
-            className={`ng-dp-edit-toggle ${editing ? 'is-editing' : ''}`}
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? 'Done' : 'Edit'}
-          </button>
-        </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

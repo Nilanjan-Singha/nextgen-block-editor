@@ -4,7 +4,12 @@ import path from 'node:path';
 const distDir = path.resolve('dist');
 await fs.mkdir(distDir, { recursive: true });
 
-const katexCss = await fs.readFile(path.resolve('node_modules/katex/dist/katex.min.css'), 'utf-8');
+const rawKatexCss = await fs.readFile(path.resolve('node_modules/katex/dist/katex.min.css'), 'utf-8');
+// Point KaTeX font URLs to jsDelivr CDN so bundled styles.css never hits local 404/HTML OTS errors
+const katexCss = rawKatexCss.replace(
+  /url\(fonts\/KaTeX_/g,
+  'url(https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/fonts/KaTeX_'
+);
 const excalidrawCss = await fs.readFile(
   path.resolve('node_modules/@excalidraw/excalidraw/dist/prod/index.css'),
   'utf-8'

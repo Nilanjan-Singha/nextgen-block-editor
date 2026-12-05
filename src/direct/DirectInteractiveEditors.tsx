@@ -484,37 +484,69 @@ const DirectPollEditor: React.FC<{ data: Record<string, any>; onChange: (d: any)
   );
 };
 
-/* ── 10. FAQ ────────────────────────────────────────────────────── */
+/* ── 10. FAQ (Preview First, Click/Edit to edit) ────────────────── */
+const DEFAULT_FAQ = [
+  { question: 'How does direct editing work?', answer: 'Preview your FAQ cleanly, then click Edit to update questions or answers.' },
+  { question: 'Can I add more items?', answer: 'Yes—click Edit and use the + Add FAQ button below.' },
+];
+
 const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
+  const [editing, setEditing] = useState(false);
   const items: Array<{ question: string; answer: string }> =
-    Array.isArray(data.items) && data.items.length
-      ? data.items
-      : [{ question: 'How does direct editing work?', answer: 'Click any question or answer to edit it right on the page.' }];
+    Array.isArray(data.items) && data.items.length ? data.items : DEFAULT_FAQ;
   const update = (i: number, patch: Record<string, string>) =>
     onChange({ ...data, items: items.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
   return (
-    <div className="ng-dp-stack">
+    <div className="ng-dp-stack ng-dp-preview-toggle-host">
+      <div className="ng-dp-floating-edit-bar">
+        <button
+          type="button"
+          className={`ng-dp-edit-toggle ${editing ? 'is-editing' : ''}`}
+          onClick={() => setEditing((v) => !v)}
+        >
+          {editing ? 'Done' : 'Edit'}
+        </button>
+      </div>
       {items.map((it, i) => (
-        <div key={i} className="ng-dp-card">
+        <div key={i} className="ng-dp-card" onClick={() => !editing && setEditing(true)}>
           <div className="ng-dp-topbar">
-            <InlineText tag="strong" value={it.question} placeholder="Question..." onCommit={(question) => update(i, { question })} />
-            {items.length > 1 && (
-              <button type="button" className="ng-dp-mini-x" onClick={() => onChange({ ...data, items: items.filter((_, k) => k !== i) })}>×</button>
+            {editing ? (
+              <InlineText tag="strong" value={it.question} placeholder="Question..." onCommit={(question) => update(i, { question })} />
+            ) : (
+              <strong>{it.question}</strong>
+            )}
+            {editing && items.length > 1 && (
+              <button
+                type="button"
+                className="ng-dp-mini-x"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange({ ...data, items: items.filter((_, k) => k !== i) });
+                }}
+              >
+                ×
+              </button>
             )}
           </div>
-          <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
+          {editing ? (
+            <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
+          ) : (
+            <p className="ng-dp-preview-p ng-dp-muted" style={{ marginTop: 4 }}>{it.answer}</p>
+          )}
         </div>
       ))}
-      <button
-        type="button"
-        className="ng-dp-add-row"
-        onClick={() => onChange({ ...data, items: [...items, { question: 'New Question?', answer: 'Answer...' }] })}
-      >
-        + Add FAQ
-      </button>
+      {editing && (
+        <button
+          type="button"
+          className="ng-dp-add-row"
+          onClick={() => onChange({ ...data, items: [...items, { question: 'New Question?', answer: 'Answer...' }] })}
+        >
+          + Add FAQ
+        </button>
+      )}
     </div>
   );
 };
@@ -716,15 +748,18 @@ const DirectKanbanEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
             <div className="ng-dp-stack" style={{ marginTop: 8 }}>
               {(col.cards || []).map((card, ki) => (
                 <div key={ki} className="ng-dp-tile ng-dp-list-row">
-                  <div style={{ flex: 1 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     {editing ? (
-                      <InlineText
-                        tag="span"
+                      <input
+                        type="text"
+                        className="ng-dp-ft-input"
+                        style={{ width: '100%', fontFamily: 'inherit' }}
                         value={card}
-                        onCommit={(v) => updateCol(ci, { cards: col.cards.map((x, j) => (j === ki ? v : x)) })}
+                        placeholder="Task title..."
+                        onChange={(e) => updateCol(ci, { cards: col.cards.map((x, j) => (j === ki ? e.target.value : x)) })}
                       />
                     ) : (
-                      <span>{card}</span>
+                      <span className="ng-dp-kanban-text">{card}</span>
                     )}
                   </div>
                   {editing && (
@@ -1178,19 +1213,19 @@ const DirectSignatureEditor: React.FC<{ data: Record<string, any>; onChange: (d:
 );
 
 /* ── 24. Color Palette ──────────────────────────────────────────── */
+const DEFAULT_COLORS = [
+  { name: 'Ink', hex: '#18181b' },
+  { name: 'Sky', hex: '#0ea5e9' },
+  { name: 'Emerald', hex: '#10b981' },
+  { name: 'Amber', hex: '#f59e0b' },
+];
+
 const DirectColorPaletteEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const colors: Array<{ name: string; hex: string }> =
-    Array.isArray(data.colors) && data.colors.length
-      ? data.colors
-      : [
-          { name: 'Ink', hex: '#18181b' },
-          { name: 'Sky', hex: '#0ea5e9' },
-          { name: 'Emerald', hex: '#10b981' },
-          { name: 'Amber', hex: '#f59e0b' },
-        ];
+    Array.isArray(data.colors) && data.colors.length ? data.colors : DEFAULT_COLORS;
   const update = (i: number, patch: Record<string, string>) =>
     onChange({ ...data, colors: colors.map((c, k) => (k === i ? { ...c, ...patch } : c)) });
 
@@ -1295,7 +1330,7 @@ export function registerDirectInteractiveBlocks(): void {
     { type: 'button', label: 'Button', icon: svg('<rect x="3" y="7" width="18" height="10" rx="5"/><line x1="9" y1="12" x2="15" y2="12"/>'), Editor: DirectButtonEditor },
     { type: 'progressBar', label: 'Progress Bar', icon: svg('<rect x="2" y="9" width="20" height="6" rx="3"/><rect x="2" y="9" width="12" height="6" rx="3" fill="currentColor"/>'), Editor: DirectProgressBarEditor },
     { type: 'starRating', label: 'Star Rating', icon: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'), Editor: DirectStarRatingEditor },
-    { type: 'faq', label: 'FAQ', icon: svg('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'), Editor: DirectFaqEditor },
+    { type: 'faq', label: 'FAQ', icon: svg('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'), defaultData: { items: DEFAULT_FAQ }, Editor: DirectFaqEditor },
     { type: 'flashcards', label: 'Flashcards', icon: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 2h8"/>'), Editor: DirectFlashcardsEditor },
     { type: 'flashcardProgress', label: 'SRS Flashcards', icon: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 2h10"/><path d="M9 12h6"/>'), defaultData: DEFAULT_SRS_DECK, Editor: DirectSrsFlashcardsEditor },
     { type: 'kanban', label: 'Kanban Board', icon: svg('<rect x="3" y="3" width="5" height="14" rx="1"/><rect x="10" y="3" width="5" height="9" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'), defaultData: { columns: DEFAULT_KANBAN_COLS }, Editor: DirectKanbanEditor },
@@ -1303,7 +1338,7 @@ export function registerDirectInteractiveBlocks(): void {
     { type: 'roadmap', label: 'Roadmap', icon: svg('<path d="M3 17h6l3-10h9"/><circle cx="18" cy="7" r="2"/>'), defaultData: DEFAULT_ROADMAP, Editor: DirectRoadmapEditor },
     { type: 'decisionTree', label: 'Decision Wizard', icon: svg('<circle cx="12" cy="5" r="2"/><path d="M12 7v4m0 0-5 4m5-4 5 4"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'), defaultData: DEFAULT_DECISION_TREE, Editor: DirectDecisionTreeEditor },
     { type: 'signature', label: 'Signature', icon: svg('<path d="M2 19h20"/><path d="M4 15c2-4 4-6 6-2s4 2 8-4"/>'), Editor: DirectSignatureEditor },
-    { type: 'colorPalette', label: 'Color Palette', icon: svg('<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2 2 2 0 0 1 2-2h2a4 4 0 0 0 4-4 10 10 0 0 0-10-12z"/>'), Editor: DirectColorPaletteEditor },
+    { type: 'colorPalette', label: 'Color Palette', icon: svg('<circle cx="13.5" cy="6.5" r="1"/><circle cx="17.5" cy="10.5" r="1"/><circle cx="8.5" cy="7.5" r="1"/><circle cx="6.5" cy="12.5" r="1"/><path d="M12 2a10 10 0 0 0 0 20 2 2 0 0 0 2-2 2 2 0 0 1 2-2h2a4 4 0 0 0 4-4 10 10 0 0 0-10-12z"/>'), defaultData: { title: 'Brand Palette', colors: DEFAULT_COLORS }, Editor: DirectColorPaletteEditor },
   ];
 
   list.forEach((def) => {

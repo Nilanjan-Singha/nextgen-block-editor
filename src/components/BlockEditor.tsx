@@ -300,6 +300,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         holder.innerHTML = '';
         const instance = new EditorJS({
           holder,
+          logLevel: 'ERROR' as any,
           data: sanitizedInitial as OutputData,
           placeholder:
             placeholder || 'Write your story, or press / to insert blocks...',

@@ -376,6 +376,12 @@ const DirectFootnotesEditor: React.FC<{ data: Record<string, any>; onChange: (d:
 };
 
 /* ── 9. Changelog ───────────────────────────────────────────────── */
+const DEFAULT_CHANGELOG = {
+  version: 'v2.1.0',
+  date: '2026-12-05',
+  items: [{ kind: 'Added', text: 'Direct-preview editing across every block.' }],
+};
+
 const DirectChangelogEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
@@ -383,15 +389,20 @@ const DirectChangelogEditor: React.FC<{ data: Record<string, any>; onChange: (d:
   const items: Array<{ kind?: string; text: string }> =
     Array.isArray(data.items) && data.items.length
       ? data.items.map((x: any) => (typeof x === 'string' ? { kind: 'Added', text: x } : x))
-      : [{ kind: 'Added', text: 'Direct-preview editing across every block.' }];
+      : DEFAULT_CHANGELOG.items;
   const kinds = ['Added', 'Fixed', 'Changed'];
   const update = (i: number, patch: Record<string, string>) =>
-    onChange({ ...data, items: items.map((x, k) => (k === i ? { ...x, ...patch } : x)) });
+    onChange({
+      ...data,
+      version: data.version ?? DEFAULT_CHANGELOG.version,
+      date: data.date ?? DEFAULT_CHANGELOG.date,
+      items: items.map((x, k) => (k === i ? { ...x, ...patch } : x)),
+    });
   return (
     <div className="ng-dp-card">
       <div className="ng-dp-topbar">
-        <InlineText tag="strong" value={data.version || 'v2.1.0'} onCommit={(version) => onChange({ ...data, version })} />
-        <InlineText tag="small" className="ng-dp-muted" value={data.date || '2026-12-05'} onCommit={(date) => onChange({ ...data, date })} />
+        <InlineText tag="strong" value={data.version ?? DEFAULT_CHANGELOG.version} onCommit={(version) => onChange({ ...data, version, items })} />
+        <InlineText tag="small" className="ng-dp-muted" value={data.date ?? DEFAULT_CHANGELOG.date} onCommit={(date) => onChange({ ...data, date, items })} />
       </div>
       <div className="ng-dp-stack" style={{ marginTop: 8 }}>
         {items.map((it, i) => (
@@ -419,39 +430,58 @@ const DirectChangelogEditor: React.FC<{ data: Record<string, any>; onChange: (d:
   );
 };
 
-/* ── 10. Terminal ───────────────────────────────────────────────── */
+/* ── 10. Terminal (Line-by-line string matching renderTerminalHtml) ─ */
+const DEFAULT_TERMINAL = {
+  title: 'bash',
+  lines: '$ npm install nextgen-block-editor\n✓ Installed successfully in 1.2s',
+};
+
 const DirectTerminalEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
-  const lines: string[] =
-    Array.isArray(data.lines) && data.lines.length
-      ? data.lines
-      : ['$ npm install nextgen-block-editor', '✓ Installed successfully in 1.2s'];
+  const title = data.title ?? DEFAULT_TERMINAL.title;
+  const rawLines: string[] = Array.isArray(data.lines)
+    ? data.lines.map(String)
+    : typeof data.lines === 'string' && data.lines.length > 0
+      ? data.lines.split('\n')
+      : DEFAULT_TERMINAL.lines.split('\n');
+
+  const saveLines = (next: string[], nextTitle = title) =>
+    onChange({ ...data, title: nextTitle, lines: next.join('\n') });
+
   return (
     <div className="ng-terminal">
       <div className="ng-term-head">
         <span className="ng-term-dots">
           <i /><i /><i />
         </span>
-        <InlineText tag="small" value={data.title || 'bash'} onCommit={(title) => onChange({ ...data, title })} />
+        <InlineText tag="small" value={title} onCommit={(t) => saveLines(rawLines, t)} />
       </div>
       <div className="ng-term-body">
-        {lines.map((line, i) => (
-          <div key={i} className={`ng-term-line ${line.trim().startsWith('$') ? 'is-cmd' : ''}`} style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ flex: 1 }}>
-              <InlineText
-                tag="code"
-                value={line}
-                onCommit={(v) => onChange({ ...data, lines: lines.map((x, k) => (k === i ? v : x)) })}
-              />
-            </div>
-            {lines.length > 1 && (
-              <button type="button" className="ng-dp-mini-x" onClick={() => onChange({ ...data, lines: lines.filter((_, k) => k !== i) })}>×</button>
+        {rawLines.map((line, i) => (
+          <div key={i} className={`ng-term-line ${line.trim().startsWith('$') ? 'is-cmd' : ''}`} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <input
+              type="text"
+              className="ng-dp-ft-input"
+              style={{ flex: 1, color: 'inherit', padding: '2px 6px' }}
+              value={line}
+              onChange={(e) => saveLines(rawLines.map((x, k) => (k === i ? e.target.value : x)))}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const next = [...rawLines];
+                  next.splice(i + 1, 0, '$ ');
+                  saveLines(next);
+                }
+              }}
+            />
+            {rawLines.length > 1 && (
+              <button type="button" className="ng-dp-mini-x" onClick={() => saveLines(rawLines.filter((_, k) => k !== i))}>×</button>
             )}
           </div>
         ))}
-        <button type="button" className="ng-dp-pill is-dashed" style={{ marginTop: 8 }} onClick={() => onChange({ ...data, lines: [...lines, '$ echo "ready"'] })}>
+        <button type="button" className="ng-dp-pill is-dashed" style={{ marginTop: 8 }} onClick={() => saveLines([...rawLines, '$ echo "ready"'])}>
           + Line
         </button>
       </div>
@@ -771,8 +801,8 @@ export function registerDirectDevAndContentBlocks(): void {
     { type: 'tags', label: 'Tags', icon: svg('<path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><line x1="7" y1="7" x2="7.01" y2="7"/>'), Editor: DirectTagsEditor },
     { type: 'hotkey', label: 'Hotkey', icon: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01M10 8h.01M14 8h.01M18 8h.01M8 16h8"/>'), Editor: DirectHotkeyEditor },
     { type: 'footnotes', label: 'Footnotes', icon: svg('<line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/>'), Editor: DirectFootnotesEditor },
-    { type: 'changelog', label: 'Changelog', icon: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'), Editor: DirectChangelogEditor },
-    { type: 'terminal', label: 'Terminal', icon: svg('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'), Editor: DirectTerminalEditor },
+    { type: 'changelog', label: 'Changelog', icon: svg('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'), defaultData: DEFAULT_CHANGELOG, Editor: DirectChangelogEditor },
+    { type: 'terminal', label: 'Terminal', icon: svg('<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>'), defaultData: DEFAULT_TERMINAL, Editor: DirectTerminalEditor },
     { type: 'codeGroup', label: 'Code Group', icon: svg('<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>'), Editor: DirectCodeGroupEditor },
     { type: 'fileTree', label: 'File Tree', icon: svg('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'), defaultData: DEFAULT_FILE_TREE, Editor: DirectFileTreeEditor },
   ];

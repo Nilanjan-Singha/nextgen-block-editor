@@ -2770,3 +2770,19 @@ kbd,
   margin: 0 !important;
   gap: 8px !important;
 }
+
+
+/* Kanban card text contrast fix (Editor + BlockRenderer) */
+.ng-dp-tile,
+.ng-dp-kanban-col,
+.ng-dp-kanban-text,
+.editor-kanban-card {
+  color: var(--ng-foreground, #18181b) !important;
+}
+
+.dark .ng-dp-tile,
+.dark .ng-dp-kanban-col,
+.dark .ng-dp-kanban-text,
+.dark .editor-kanban-card {
+  color: #f4f4f5 !important;
+}

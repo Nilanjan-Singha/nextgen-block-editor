@@ -236,11 +236,11 @@ function enhanceDeviceFrames(root: ParentNode) {
 }
 
 function fixCommandPaletteInteraction() {
-  document.querySelectorAll<HTMLElement>('.ng-cmdk, .ng-modal, .ng-media-dialog').forEach((modal) => {
+  document.querySelectorAll<HTMLElement>('.ng-cmdk, .ng-modal, .ng-media-dialog, .ng-scratch-sticky').forEach((modal) => {
     if (modal.dataset.cmdkFixed === '1') return;
     modal.dataset.cmdkFixed = '1';
 
-    // Stop focusin at the modal so coupledPreview (on .nextgen-editor-shell) never blurs the input.
+    // Stop focusin at the modal/drawer so coupledPreview (on .nextgen-editor-shell) never blurs the input/textarea.
     modal.addEventListener('focusin', (e) => e.stopPropagation());
 
     const input = modal.querySelector<HTMLInputElement>('.ng-cmdk-input');
@@ -649,7 +649,7 @@ export function attachMagicUiEnhancer(): () => void {
   const rootEl = document.getElementById('root');
   const stopModalDocClick = (e: Event) => {
     const target = e.target as HTMLElement | null;
-    if (target?.closest('.ng-cmdk, .ng-modal, .ng-modal-backdrop, .ng-media-dialog, .ng-media-dialog-backdrop')) {
+    if (target?.closest('.ng-cmdk, .ng-modal, .ng-modal-backdrop, .ng-media-dialog, .ng-media-dialog-backdrop, .ng-scratch-sticky')) {
       e.stopPropagation();
     }
   };
