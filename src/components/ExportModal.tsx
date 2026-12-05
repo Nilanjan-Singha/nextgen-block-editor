@@ -52,12 +52,19 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   };
 
   return (
-    <div className="ng-modal-backdrop" role="dialog" aria-modal="true" aria-label="Import & Export">
+    <div
+      className="ng-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Import & Export"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
       <div className="ng-modal ng-modal-wide">
         <div className="ng-modal-head">
           <div>
             <h3>Import &amp; Export</h3>
-            <p>Export your document as Markdown, HTML, or PDF, or import Markdown into blocks.</p>
           </div>
           <button type="button" className="excalidraw-btn" onClick={onClose}>
             Done
@@ -143,9 +150,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
 
                   <div className="ng-export-card">
                     <div className="ng-export-card-title">Print / Save as PDF</div>
-                    <p className="ng-export-card-desc">
-                      Open the browser print dialog to save a formatted PDF copy.
-                    </p>
                     <div className="ng-inline-ai-row">
                       <button
                         type="button"
@@ -156,11 +160,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                       </button>
                     </div>
                   </div>
-                </div>
-
-                <div className="ng-field">
-                  <label>Markdown Preview</label>
-                  <pre className="ng-export-preview">{markdown || '(Empty document)'}</pre>
                 </div>
               </div>
             )}

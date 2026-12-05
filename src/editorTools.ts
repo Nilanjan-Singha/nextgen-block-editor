@@ -11,6 +11,50 @@ import Underline from '@editorjs/underline';
 import SimpleImage from '@editorjs/simple-image';
 import LinkTool from '@editorjs/link';
 import Strikethrough from '@sotaproject/strikethrough';
+import {
+  InlineEmojiTool,
+  InlineFootnoteTool,
+  InlineKbdTool,
+  InlineMathTool,
+  InlineStatusTool,
+  InlineSubTool,
+  InlineSupTool,
+  InlineTimestampTool,
+  InlineTooltipTool,
+} from './blocks/inlineAddons';
+import { SplitLayoutTool } from './blocks/splitLayoutBlock';
+import {
+  ApiEndpointTool,
+  BrowserSupportTool,
+  CodeGroupTool,
+  EnvDiffTool,
+  FileTreeTool,
+  TerminalTool,
+} from './blocks/engineeringBlocks';
+import {
+  ComparisonMatrixTool,
+  CountdownTool,
+  DecisionTreeTool,
+  EventInviteTool,
+  NewsletterCtaTool,
+  PricingTableTool,
+  ProgressBarTool,
+  RoadmapTool,
+  SignatureTool,
+  StarRatingTool,
+  TestimonialWallTool,
+} from './blocks/productBlocks';
+import {
+  BeforeAfterMediaTool,
+  ColorPaletteTool,
+  DragMatchTool,
+  ExifMasonryTool,
+  FillBlankTool,
+  FlashcardProgressTool,
+  ModelViewerTool,
+  QuizSummaryTool,
+} from './blocks/eduCreativeBlocks';
+import { buildRegisteredEditorTools } from './utils/pluginRegistry';
 import { escHtml, uploadFileToBucket } from './utils/blocksToHtml';
 import {
   BentoTool,
@@ -1924,6 +1968,35 @@ export function getEditorTools(
     export: ExportTriggerTool as unknown as ToolConstructable,
     settings: SettingsTriggerTool as unknown as ToolConstructable,
 
+    // 5. v2.0 Packs (Split Layout, Engineering, Product/CMS, Education, Creative)
+    splitLayout: SplitLayoutTool as unknown as ToolConstructable,
+    codeGroup: CodeGroupTool as unknown as ToolConstructable,
+    terminal: TerminalTool as unknown as ToolConstructable,
+    apiEndpoint: ApiEndpointTool as unknown as ToolConstructable,
+    envDiff: EnvDiffTool as unknown as ToolConstructable,
+    browserSupport: BrowserSupportTool as unknown as ToolConstructable,
+    fileTree: FileTreeTool as unknown as ToolConstructable,
+    pricingTable: PricingTableTool as unknown as ToolConstructable,
+    comparisonMatrix: ComparisonMatrixTool as unknown as ToolConstructable,
+    newsletterCta: NewsletterCtaTool as unknown as ToolConstructable,
+    signature: SignatureTool as unknown as ToolConstructable,
+    countdown: CountdownTool as unknown as ToolConstructable,
+    progressBar: ProgressBarTool as unknown as ToolConstructable,
+    starRating: StarRatingTool as unknown as ToolConstructable,
+    decisionTree: DecisionTreeTool as unknown as ToolConstructable,
+    eventInvite: EventInviteTool as unknown as ToolConstructable,
+    testimonialWall: TestimonialWallTool as unknown as ToolConstructable,
+    roadmap: RoadmapTool as unknown as ToolConstructable,
+    fillBlank: FillBlankTool as unknown as ToolConstructable,
+    dragMatch: DragMatchTool as unknown as ToolConstructable,
+    flashcardProgress: FlashcardProgressTool as unknown as ToolConstructable,
+    quizSummary: QuizSummaryTool as unknown as ToolConstructable,
+    colorPalette: ColorPaletteTool as unknown as ToolConstructable,
+    modelViewer: ModelViewerTool as unknown as ToolConstructable,
+    exifMasonry: ExifMasonryTool as unknown as ToolConstructable,
+    beforeAfterMedia: BeforeAfterMediaTool as unknown as ToolConstructable,
+    ...buildRegisteredEditorTools(),
+
     // Inline toolbar tools
     inlineCode: InlineCode as unknown as ToolConstructable,
     marker: MarkerInline as unknown as ToolConstructable,
@@ -1934,6 +2007,15 @@ export function getEditorTools(
     strikethrough: Strikethrough as unknown as ToolConstructable,
     hyperlink: HyperlinkInline as unknown as ToolConstructable,
     mention: MentionInline as unknown as ToolConstructable,
+    inlineMath: InlineMathTool as unknown as ToolConstructable,
+    inlineKbd: InlineKbdTool as unknown as ToolConstructable,
+    inlineTooltip: InlineTooltipTool as unknown as ToolConstructable,
+    inlineStatus: InlineStatusTool as unknown as ToolConstructable,
+    inlineFootnote: InlineFootnoteTool as unknown as ToolConstructable,
+    inlineSup: InlineSupTool as unknown as ToolConstructable,
+    inlineSub: InlineSubTool as unknown as ToolConstructable,
+    inlineTimestamp: InlineTimestampTool as unknown as ToolConstructable,
+    inlineEmoji: InlineEmojiTool as unknown as ToolConstructable,
   };
   if (enabledTools && enabledTools.length > 0) {
     const allowed = new Set(enabledTools);
@@ -1949,6 +2031,15 @@ export function getEditorTools(
       'strikethrough',
       'hyperlink',
       'mention',
+      'inlineMath',
+      'inlineKbd',
+      'inlineTooltip',
+      'inlineStatus',
+      'inlineFootnote',
+      'inlineSup',
+      'inlineSub',
+      'inlineTimestamp',
+      'inlineEmoji',
     ]);
     return Object.fromEntries(
       Object.entries(tools).filter(([key]) => allowed.has(key) || alwaysKeep.has(key))

@@ -2,6 +2,39 @@ import katex from 'katex';
 import type { EditorJSData } from '../types';
 import { renderFrameMarkup } from '../blocks/frameBlock';
 import { renderSocialMarkup } from '../blocks/extraBlocks';
+import { renderSplitLayoutHtml } from '../blocks/splitLayoutBlock';
+import {
+  renderApiEndpointHtml,
+  renderBrowserSupportHtml,
+  renderCodeGroupHtml,
+  renderEnvDiffHtml,
+  renderFileTreeHtml,
+  renderTerminalHtml,
+} from '../blocks/engineeringBlocks';
+import {
+  renderComparisonMatrixHtml,
+  renderCountdownHtml,
+  renderDecisionTreeHtml,
+  renderEventInviteHtml,
+  renderNewsletterCtaHtml,
+  renderPricingTableHtml,
+  renderProgressBarHtml,
+  renderRoadmapHtml,
+  renderSignatureHtml,
+  renderStarRatingHtml,
+  renderTestimonialWallHtml,
+} from '../blocks/productBlocks';
+import {
+  renderBeforeAfterMediaHtml,
+  renderColorPaletteHtml,
+  renderDragMatchHtml,
+  renderExifMasonryHtml,
+  renderFillBlankHtml,
+  renderFlashcardProgressHtml,
+  renderModelViewerHtml,
+  renderQuizSummaryHtml,
+} from '../blocks/eduCreativeBlocks';
+import { getRegisteredBlock } from './pluginRegistry';
 import {
   SUPPORTED_LANGUAGES,
   detectCodeLanguage,
@@ -51,53 +84,66 @@ export function sanitizeInlineHtml(value: unknown): string {
   }
   const template = document.createElement('template');
   template.innerHTML = String(value == null ? '' : value);
-  const allowed = ['A', 'MARK', 'SPAN', 'U', 'S', 'STRIKE', 'CODE', 'B', 'STRONG', 'I', 'EM', 'SUP', 'SUB'];
+  const allowed = new Set([
+    'A',
+    'ABBR',
+    'B',
+    'CODE',
+    'EM',
+    'I',
+    'KBD',
+    'MARK',
+    'S',
+    'SPAN',
+    'STRIKE',
+    'STRONG',
+    'SUB',
+    'SUP',
+    'TIME',
+    'U',
+  ]);
+  const allowedAttrs = new Set([
+    'class',
+    'title',
+    'datetime',
+    'data-tooltip',
+    'data-tex',
+    'data-fn',
+    'href',
+    'target',
+    'rel',
+    'style',
+  ]);
   template.content.querySelectorAll('*').forEach((element) => {
-    if (!allowed.includes(element.tagName)) {
-      element.replaceWith(document.createTextNode(element.textContent || ''));
-      return;
-    }
-    if (
-      element.tagName === 'SPAN' &&
-      !element.classList.contains('editor-inline-spoiler') &&
-      !element.classList.contains('ng-inline-color')
-    ) {
+    if (!allowed.has(element.tagName)) {
       element.replaceWith(document.createTextNode(element.textContent || ''));
       return;
     }
     Array.from(element.attributes).forEach((attribute) => {
-      if (element.tagName === 'A' && attribute.name === 'href') return;
-      if (
-        element.tagName === 'A' &&
-        attribute.name === 'class' &&
-        attribute.value === 'editor-mention'
-      ) {
+      const name = attribute.name.toLowerCase();
+      if (!allowedAttrs.has(name) || name.startsWith('on')) {
+        element.removeAttribute(attribute.name);
         return;
       }
-      if (
-        element.tagName === 'SPAN' &&
-        attribute.name === 'class' &&
-        (attribute.value === 'editor-inline-spoiler' || attribute.value === 'ng-inline-color')
-      ) {
-        return;
+      if (name === 'style') {
+        const safe = attribute.value
+          .split(';')
+          .map((s) => s.trim())
+          .filter((s) => /^(color|background-color|background)\s*:/i.test(s) && !/url\(|expression/i.test(s))
+          .join('; ');
+        if (safe) element.setAttribute('style', safe);
+        else element.removeAttribute('style');
       }
-      if (
-        element.tagName === 'SPAN' &&
-        element.classList.contains('ng-inline-color') &&
-        attribute.name === 'style'
-      ) {
-        return;
-      }
-      if (['target', 'rel'].includes(attribute.name) && element.tagName === 'A') return;
-      element.removeAttribute(attribute.name);
     });
     if (element.tagName === 'A') {
       const href = element.getAttribute('href') || '';
-      if (!/^https?:\/\//i.test(href) && !/^mailto:/i.test(href)) {
+      if (!/^https?:\/\//i.test(href) && !/^mailto:/i.test(href) && !href.startsWith('#')) {
         element.removeAttribute('href');
       }
-      element.setAttribute('target', '_blank');
-      element.setAttribute('rel', 'noopener noreferrer');
+      if (element.hasAttribute('href')) {
+        element.setAttribute('target', '_blank');
+        element.setAttribute('rel', 'noopener noreferrer');
+      }
     }
   });
   return template.innerHTML;
@@ -1209,6 +1255,36 @@ export function blocksToHtml(data: EditorJSData | null | undefined): string {
         return d.caption
           ? `<figure class="editor-whiteboard-figure">${img}${captionHtml}</figure>`
           : img;
+      }
+      if (block.type === 'splitLayout') return renderSplitLayoutHtml(d);
+      if (block.type === 'codeGroup') return renderCodeGroupHtml(d);
+      if (block.type === 'terminal') return renderTerminalHtml(d);
+      if (block.type === 'apiEndpoint') return renderApiEndpointHtml(d);
+      if (block.type === 'envDiff') return renderEnvDiffHtml(d);
+      if (block.type === 'browserSupport') return renderBrowserSupportHtml(d);
+      if (block.type === 'fileTree') return renderFileTreeHtml(d);
+      if (block.type === 'pricingTable') return renderPricingTableHtml(d);
+      if (block.type === 'comparisonMatrix') return renderComparisonMatrixHtml(d);
+      if (block.type === 'newsletterCta') return renderNewsletterCtaHtml(d);
+      if (block.type === 'signature') return renderSignatureHtml(d);
+      if (block.type === 'countdown') return renderCountdownHtml(d);
+      if (block.type === 'progressBar') return renderProgressBarHtml(d);
+      if (block.type === 'starRating') return renderStarRatingHtml(d);
+      if (block.type === 'decisionTree') return renderDecisionTreeHtml(d);
+      if (block.type === 'eventInvite') return renderEventInviteHtml(d);
+      if (block.type === 'testimonialWall') return renderTestimonialWallHtml(d);
+      if (block.type === 'roadmap') return renderRoadmapHtml(d);
+      if (block.type === 'fillBlank') return renderFillBlankHtml(d);
+      if (block.type === 'dragMatch') return renderDragMatchHtml(d);
+      if (block.type === 'flashcardProgress') return renderFlashcardProgressHtml(d);
+      if (block.type === 'quizSummary') return renderQuizSummaryHtml(d);
+      if (block.type === 'colorPalette') return renderColorPaletteHtml(d);
+      if (block.type === 'modelViewer') return renderModelViewerHtml(d);
+      if (block.type === 'exifMasonry') return renderExifMasonryHtml(d);
+      if (block.type === 'beforeAfterMedia') return renderBeforeAfterMediaHtml(d);
+      const customDef = getRegisteredBlock(block.type);
+      if (customDef?.toHtml) {
+        return customDef.toHtml(d);
       }
       return d.text ? `<p>${sanitizeInlineHtml(d.text)}</p>` : '';
     })

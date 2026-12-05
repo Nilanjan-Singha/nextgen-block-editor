@@ -853,6 +853,267 @@ export function useInteractiveArticle(
       });
     });
 
+    // 14. v2.0 Interactive Packs (Synced Code Groups, Terminal/Palette Copy, Env Secrets, Pricing, Countdown, Wizard, ICS, Edu)
+    const syncCodeGroups = (label: string) => {
+      document.querySelectorAll<HTMLElement>('[data-code-group]').forEach((grp) => {
+        const tabs = Array.from(grp.querySelectorAll<HTMLButtonElement>('[data-cg-label]'));
+        const idx = tabs.findIndex((t) => (t.dataset.cgLabel || '').toLowerCase() === label.toLowerCase());
+        if (idx < 0) return;
+        tabs.forEach((t, i) => t.classList.toggle('is-active', i === idx));
+        grp.querySelectorAll<HTMLElement>('[data-cg-panel]').forEach((p, i) => {
+          p.classList.toggle('is-active', i === idx);
+        });
+      });
+    };
+
+    root.querySelectorAll<HTMLElement>('[data-code-group]').forEach((grp) => {
+      grp.querySelectorAll<HTMLButtonElement>('[data-cg-label]').forEach((btn) => {
+        const onTab = () => syncCodeGroups(btn.dataset.cgLabel || '');
+        btn.addEventListener('click', onTab);
+        cleanups.push(() => btn.removeEventListener('click', onTab));
+      });
+      const copyBtn = grp.querySelector<HTMLButtonElement>('[data-cg-copy]');
+      if (copyBtn) {
+        const onCopy = () => {
+          const active = grp.querySelector<HTMLElement>('.ng-cg-panel.is-active code');
+          navigator.clipboard?.writeText(active?.textContent || '').catch(() => {});
+          copyBtn.textContent = 'Copied!';
+          window.setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
+        };
+        copyBtn.addEventListener('click', onCopy);
+        cleanups.push(() => copyBtn.removeEventListener('click', onCopy));
+      }
+    });
+
+    root.querySelectorAll<HTMLButtonElement>('[data-copy-text]').forEach((btn) => {
+      const onCopy = () => {
+        navigator.clipboard?.writeText(btn.dataset.copyText || '').catch(() => {});
+        const prev = btn.textContent || 'Copy';
+        if (btn.classList.contains('ng-term-copy')) {
+          btn.textContent = 'Copied!';
+          window.setTimeout(() => (btn.textContent = prev), 1200);
+        } else {
+          btn.classList.add('is-copied');
+          window.setTimeout(() => btn.classList.remove('is-copied'), 900);
+        }
+      };
+      btn.addEventListener('click', onCopy);
+      cleanups.push(() => btn.removeEventListener('click', onCopy));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-env-diff]').forEach((box) => {
+      const btn = box.querySelector<HTMLButtonElement>('[data-env-toggle]');
+      if (!btn) return;
+      let revealed = false;
+      const onToggle = () => {
+        revealed = !revealed;
+        btn.textContent = revealed ? 'Mask Secrets' : 'Reveal Secrets';
+        box.querySelectorAll<HTMLElement>('pre[data-raw]').forEach((pre) => {
+          pre.textContent = revealed ? pre.dataset.raw || '' : pre.dataset.masked || '';
+        });
+      };
+      btn.addEventListener('click', onToggle);
+      cleanups.push(() => btn.removeEventListener('click', onToggle));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-pricing]').forEach((sec) => {
+      sec.querySelectorAll<HTMLButtonElement>('[data-bill]').forEach((btn) => {
+        const onBill = () => {
+          const bill = btn.dataset.bill === 'yearly' ? 'yearly' : 'monthly';
+          sec.querySelectorAll<HTMLButtonElement>('[data-bill]').forEach((b) =>
+            b.classList.toggle('is-active', b === btn)
+          );
+          sec.querySelectorAll<HTMLElement>('.ng-pricing-price').forEach((p) => {
+            p.textContent = bill === 'yearly' ? p.dataset.yearly || '' : p.dataset.monthly || '';
+          });
+        };
+        btn.addEventListener('click', onBill);
+        cleanups.push(() => btn.removeEventListener('click', onBill));
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-countdown-target]').forEach((el) => {
+      const targetMs = new Date(el.dataset.countdownTarget || '').getTime();
+      const tick = () => {
+        const diff = Math.max(0, targetMs - Date.now());
+        const d = Math.floor(diff / 86400000);
+        const h = Math.floor((diff % 86400000) / 3600000);
+        const m = Math.floor((diff % 3600000) / 60000);
+        const s = Math.floor((diff % 60000) / 1000);
+        const set = (k: string, v: number) => {
+          const n = el.querySelector<HTMLElement>(`[data-cd="${k}"]`);
+          if (n) n.textContent = String(v).padStart(2, '0');
+        };
+        set('d', d);
+        set('h', h);
+        set('m', m);
+        set('s', s);
+      };
+      tick();
+      const id = window.setInterval(tick, 1000);
+      cleanups.push(() => window.clearInterval(id));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-decision-tree]').forEach((tree) => {
+      const out = tree.querySelector<HTMLElement>('[data-dt-out]');
+      tree.querySelectorAll<HTMLButtonElement>('[data-dt-result]').forEach((btn) => {
+        const onPick = () => {
+          tree.querySelectorAll<HTMLButtonElement>('[data-dt-result]').forEach((b) =>
+            b.classList.toggle('is-active', b === btn)
+          );
+          if (out) out.textContent = btn.dataset.dtResult || '';
+        };
+        btn.addEventListener('click', onPick);
+        cleanups.push(() => btn.removeEventListener('click', onPick));
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-event-card]').forEach((card) => {
+      const btn = card.querySelector<HTMLButtonElement>('[data-download-ics]');
+      if (!btn) return;
+      const onIcs = () => {
+        const title = card.dataset.evTitle || 'Event';
+        const date = (card.dataset.evDate || '20261215').replace(/-/g, '');
+        const loc = card.dataset.evLoc || '';
+        const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nDTSTART:${date}T100000Z\nSUMMARY:${title}\nLOCATION:${loc}\nEND:VEVENT\nEND:VCALENDAR`;
+        const blob = new Blob([ics], { type: 'text/calendar' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`;
+        a.click();
+      };
+      btn.addEventListener('click', onIcs);
+      cleanups.push(() => btn.removeEventListener('click', onIcs));
+    });
+
+    root.querySelectorAll<HTMLFormElement>('[data-newsletter-form]').forEach((form) => {
+      const onSubmit = (e: Event) => {
+        e.preventDefault();
+        const btn = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if (btn) btn.textContent = 'Subscribed ✓';
+      };
+      form.addEventListener('submit', onSubmit);
+      cleanups.push(() => form.removeEventListener('submit', onSubmit));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-fill-blank]').forEach((box) => {
+      const btn = box.querySelector<HTMLButtonElement>('[data-fb-check]');
+      const scoreEl = box.querySelector<HTMLElement>('[data-fb-score]');
+      if (!btn) return;
+      const onCheck = () => {
+        const inputs = Array.from(box.querySelectorAll<HTMLInputElement>('[data-blank-ans]'));
+        let ok = 0;
+        inputs.forEach((inp) => {
+          const good = inp.value.trim().toLowerCase() === (inp.dataset.blankAns || '').toLowerCase();
+          inp.classList.toggle('is-correct', good);
+          inp.classList.toggle('is-wrong', !good);
+          if (good) ok++;
+        });
+        if (scoreEl) scoreEl.textContent = `${ok} / ${inputs.length} correct`;
+      };
+      btn.addEventListener('click', onCheck);
+      cleanups.push(() => btn.removeEventListener('click', onCheck));
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-drag-match]').forEach((box) => {
+      const status = box.querySelector<HTMLElement>('[data-match-status]');
+      let pickedLeft: HTMLButtonElement | null = null;
+      let matched = 0;
+      const total = box.querySelectorAll('[data-match-side="left"]').length;
+      box.querySelectorAll<HTMLButtonElement>('[data-match-side]').forEach((btn) => {
+        const onPick = () => {
+          if (btn.classList.contains('is-matched')) return;
+          if (btn.dataset.matchSide === 'left') {
+            box.querySelectorAll('[data-match-side="left"]').forEach((b) => b.classList.remove('is-active'));
+            btn.classList.add('is-active');
+            pickedLeft = btn;
+          } else if (pickedLeft) {
+            if (pickedLeft.dataset.matchKey === btn.dataset.matchKey) {
+              pickedLeft.classList.remove('is-active');
+              pickedLeft.classList.add('is-matched');
+              btn.classList.add('is-matched');
+              matched++;
+              if (status) status.textContent = matched === total ? 'All pairs matched! ✓' : `${matched}/${total} matched`;
+            } else {
+              if (status) status.textContent = 'Not a match — try again.';
+            }
+            pickedLeft = null;
+          }
+        };
+        btn.addEventListener('click', onPick);
+        cleanups.push(() => btn.removeEventListener('click', onPick));
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-srs-deck]').forEach((deck) => {
+      let cards: Array<{ front: string; back: string }> = [];
+      try {
+        cards = JSON.parse(deck.dataset.srsDeck || '[]');
+      } catch {
+        cards = [];
+      }
+      if (!cards.length) return;
+      let idx = 0;
+      const front = deck.querySelector<HTMLElement>('[data-srs-front]');
+      const back = deck.querySelector<HTMLElement>('[data-srs-back]');
+      const prog = deck.querySelector<HTMLElement>('[data-srs-progress]');
+      const paint = () => {
+        if (front) front.textContent = cards[idx].front;
+        if (back) {
+          back.textContent = cards[idx].back;
+          back.style.display = 'none';
+        }
+        if (prog) prog.textContent = `Card ${idx + 1} / ${cards.length}`;
+      };
+      const flip = deck.querySelector<HTMLButtonElement>('[data-srs-flip]');
+      if (flip) {
+        const onFlip = () => {
+          if (back) back.style.display = back.style.display === 'none' ? 'block' : 'none';
+        };
+        flip.addEventListener('click', onFlip);
+        cleanups.push(() => flip.removeEventListener('click', onFlip));
+      }
+      deck.querySelectorAll<HTMLButtonElement>('[data-srs-rate]').forEach((b) => {
+        const onRate = () => {
+          idx = (idx + 1) % cards.length;
+          paint();
+        };
+        b.addEventListener('click', onRate);
+        cleanups.push(() => b.removeEventListener('click', onRate));
+      });
+    });
+
+    root.querySelectorAll<HTMLElement>('[data-quiz-summary]').forEach((box) => {
+      const stats = box.querySelector<HTMLElement>('[data-qs-stats]');
+      const computeBtn = box.querySelector<HTMLButtonElement>('[data-qs-compute]');
+      const exportBtn = box.querySelector<HTMLButtonElement>('[data-qs-export]');
+      let lastCsv = 'metric,value\nscore,0%';
+      const compute = () => {
+        const quizzes = Array.from(document.querySelectorAll<HTMLElement>('[data-quiz]'));
+        const correct = quizzes.filter((q) => q.querySelector('.is-correct')).length;
+        const pct = quizzes.length ? Math.round((correct / quizzes.length) * 100) : 100;
+        const passing = Number(box.dataset.passing) || 70;
+        if (stats) stats.textContent = `Score: ${correct}/${quizzes.length} (${pct}%) — ${pct >= passing ? 'Passed ✓' : 'Try again'}`;
+        lastCsv = `quizzes,correct,percent,passed\n${quizzes.length},${correct},${pct}%,${pct >= passing}`;
+      };
+      if (computeBtn) {
+        computeBtn.addEventListener('click', compute);
+        cleanups.push(() => computeBtn.removeEventListener('click', compute));
+      }
+      if (exportBtn) {
+        const onExport = () => {
+          compute();
+          const blob = new Blob([lastCsv], { type: 'text/csv' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'quiz-results.csv';
+          a.click();
+        };
+        exportBtn.addEventListener('click', onExport);
+        cleanups.push(() => exportBtn.removeEventListener('click', onExport));
+      }
+    });
+
     return () => {
       cleanups.forEach((fn) => fn());
     };

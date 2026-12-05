@@ -17,6 +17,14 @@ import {
 import { attachEmojiSidePicker } from '../utils/emojiSidePicker';
 import { attachCompactCollapseBars } from '../utils/compactBlocks';
 import { attachCoupledBlockRenderer } from '../utils/coupledPreview';
+import {
+  attachFuzzySlashAndRecents,
+  attachGhostTextAutocomplete,
+  attachMultiBlockSelection,
+  attachStockMediaPicker,
+} from '../utils/authoringEnhancements';
+import { EDITOR_PRESETS, type EditorPresetId } from '../utils/presets';
+import { CommandPalette } from './CommandPalette';
 import { ClassicToolbar } from './ClassicToolbar';
 import {
   SettingsModal,
@@ -25,6 +33,7 @@ import {
   type EditorWidthPreset,
 } from './SettingsModal';
 import { ExportModal } from './ExportModal';
+import { attachMagicUiEnhancer, registerAllDirectBlocks } from '../direct';
 
 export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>(
   (
@@ -78,6 +87,20 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
       return 'full';
     });
     const [editorMode, setEditorMode] = useState<EditorMode>('block');
+    const [preset, setPreset] = useState<EditorPresetId>(() => {
+      try {
+        const saved = localStorage.getItem('ng-editor-preset') as EditorPresetId | null;
+        if (saved && saved in EDITOR_PRESETS) return saved;
+      } catch {
+        // ignore
+      }
+      return 'all';
+    });
+    const [focusMode, setFocusMode] = useState(false);
+    const [ghostText, setGhostText] = useState(true);
+    const ghostTextRef = useRef(ghostText);
+    ghostTextRef.current = ghostText;
+    const [cmdKOpen, setCmdKOpen] = useState(false);
     const [simpleFont, setSimpleFont] = useState<'sans' | 'serif' | 'mono'>('sans');
     const [selectedTools, setSelectedTools] = useState<string[]>(() => {
       if (enabledTools && enabledTools.length > 0) return enabledTools;
@@ -217,7 +240,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
             await editorRef.current.isReady;
             const saved = await editorRef.current.save();
             const filteredBlocks = (saved.blocks || []).filter(
-              (b) => !['settings', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+              (b) => !['settings', 'export', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
             );
             const typed = { ...saved, blocks: filteredBlocks } as unknown as EditorJSData;
             latestDocRef.current = typed;
@@ -227,23 +250,38 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
           redo: () => undoRef.current?.redo?.(),
         },
       };
+      const mutateDoc = async (mutator: (latest: EditorJSData) => EditorJSData) => {
+        const inst = editorRef.current;
+        if (!inst) return;
+        await inst.isReady;
+        const saved = (await inst.save()) as unknown as EditorJSData;
+        const next = mutator(saved);
+        latestDocRef.current = next;
+        await inst.render(next as unknown as OutputData);
+        onChangeRef.current?.(next);
+      };
+      const shellOrHolder = shellRef.current || holder;
       const detachCoupled = coupledPreview
         ? attachCoupledBlockRenderer(
-            shellRef.current || holder,
+            shellOrHolder,
             () => latestDocRef.current,
             coupledHandleRef,
-            async (mutator) => {
-              const inst = editorRef.current;
-              if (!inst) return;
-              await inst.isReady;
-              const saved = (await inst.save()) as unknown as EditorJSData;
-              const next = mutator(saved);
-              latestDocRef.current = next;
-              await inst.render(next as unknown as OutputData);
-              onChangeRef.current?.(next);
-            }
+            mutateDoc
           )
         : () => {};
+      const detachFuzzy = attachFuzzySlashAndRecents(shellOrHolder);
+      const detachMulti = attachMultiBlockSelection(shellOrHolder, mutateDoc);
+      const detachGhost = attachGhostTextAutocomplete(shellOrHolder, () => ghostTextRef.current);
+      const detachStock = attachStockMediaPicker(shellOrHolder);
+      const detachPolish = attachMagicUiEnhancer();
+      registerAllDirectBlocks();
+      const onGlobalCmdK = (e: KeyboardEvent) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          setCmdKOpen((o) => !o);
+        }
+      };
+      window.addEventListener('keydown', onGlobalCmdK);
 
       const effectiveTools = Array.from(new Set([...effectiveSelectedTools, 'settings']));
 
@@ -254,7 +292,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         const sanitizedInitial = {
           ...(latestDocRef.current || { blocks: [] }),
           blocks: ((latestDocRef.current?.blocks || []) as EditorJSData['blocks']).filter(
-            (b) => !['settings', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+            (b) => !['settings', 'export', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
           ),
         };
         latestDocRef.current = sanitizedInitial;
@@ -270,7 +308,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
             try {
               const saved = await instance.save();
               const filteredBlocks = (saved.blocks || []).filter(
-                (b) => !['settings', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+                (b) => !['settings', 'export', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
               );
               const typed = { ...saved, blocks: filteredBlocks } as unknown as EditorJSData;
               latestDocRef.current = typed;
@@ -317,7 +355,13 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         detachCategories();
         detachCompact();
         detachCoupled();
+        detachFuzzy();
+        detachMulti();
+        detachGhost();
+        detachStock();
+        detachPolish();
         detachEmoji();
+        window.removeEventListener('keydown', onGlobalCmdK);
         const toDestroy = editorRef.current;
         editorRef.current = null;
         undoRef.current = null;
@@ -340,7 +384,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         await editorRef.current.isReady;
         const saved = await editorRef.current.save();
         const filteredBlocks = (saved.blocks || []).filter(
-          (b) => !['settings', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+          (b) => !['settings', 'export', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
         );
         const typed = { ...saved, blocks: filteredBlocks } as unknown as EditorJSData;
         latestDocRef.current = typed;
@@ -435,6 +479,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         ref={shellRef}
         data-ng-theme={theme === 'inherit' ? undefined : theme}
         data-ng-width={docWidth}
+        data-ng-focus={focusMode ? 'true' : undefined}
         data-ng-font={editorMode === 'simple' ? simpleFont : undefined}
         className={className ? `nextgen-editor-shell ${className}` : 'nextgen-editor-shell'}
       >
@@ -502,6 +547,9 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
           theme={theme}
           docWidth={docWidth}
           mode={editorMode}
+          preset={preset}
+          focusMode={focusMode}
+          ghostText={ghostText}
           showStats={statsVisible}
           aiConfig={aiConfig}
           selectedTools={effectiveSelectedTools}
@@ -519,6 +567,19 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
             }
           }}
           onChangeMode={(m) => void handleModeSwitch(m)}
+          onChangePreset={(p) => {
+            setPreset(p);
+            const nextTools = p === 'all' ? ALL_TOOL_NAMES : EDITOR_PRESETS[p].blocks;
+            setSelectedTools(nextTools);
+            try {
+              localStorage.setItem('ng-editor-preset', p);
+              localStorage.setItem('ng-enabled-tools', JSON.stringify(nextTools));
+            } catch {
+              // ignore
+            }
+          }}
+          onChangeFocusMode={setFocusMode}
+          onChangeGhostText={setGhostText}
           onChangeShowStats={setStatsVisible}
           onChangeAiConfig={(cfg) => {
             setAiConfig(cfg);
@@ -534,6 +595,35 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
             }
           }}
           onClose={() => setSettingsOpen(false)}
+        />
+
+        <CommandPalette
+          open={cmdKOpen}
+          onClose={() => setCmdKOpen(false)}
+          onInsertBlock={(toolName) => {
+            const ed = editorRef.current;
+            if (!ed) return;
+            try {
+              ed.blocks.insert(toolName, {}, {}, ed.blocks.getBlocksCount(), true);
+            } catch {
+              // ignore if tool not enabled in current preset
+            }
+          }}
+          onSelectPreset={(p) => {
+            setPreset(p);
+            const nextTools = p === 'all' ? ALL_TOOL_NAMES : EDITOR_PRESETS[p].blocks;
+            setSelectedTools(nextTools);
+            try {
+              localStorage.setItem('ng-editor-preset', p);
+              localStorage.setItem('ng-enabled-tools', JSON.stringify(nextTools));
+            } catch {
+              // ignore
+            }
+          }}
+          onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+          onToggleFocusMode={() => setFocusMode((f) => !f)}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenExport={() => setExportOpen(true)}
         />
 
         <ExportModal

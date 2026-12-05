@@ -39,6 +39,37 @@ export {
   type MetadataRequest,
   type MetadataResponse,
 } from './utils/metadataHandler';
+export {
+  registerBlock,
+  unregisterBlock,
+  getRegisteredBlock,
+  getRegisteredBlocks,
+  type CustomBlockDefinition,
+} from './utils/pluginRegistry';
+export {
+  BLOCK_JSON_SCHEMAS,
+  validateBlock,
+  validateDocument,
+  type BlockJsonSchema,
+  type ValidationResult,
+} from './utils/schemaValidators';
+export {
+  EDITOR_PRESETS,
+  ALL_INLINE_TOOLS,
+  SLASH_FUZZY_ALIASES,
+  type EditorPresetId,
+  type EditorPresetDefinition,
+} from './utils/presets';
+export { CommandPalette, type CommandPaletteProps } from './components/CommandPalette';
+export {
+  registerAllDirectBlocks,
+  attachMagicUiEnhancer,
+  applySavedFontFamily,
+  MediaUrlDialog,
+  normalizeEmbedUrl,
+  readFileAsDataUrl,
+  type DemoFontId,
+} from './direct';
 export type {
   BlockEditorHandle,
   BlockEditorProps,

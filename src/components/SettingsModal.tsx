@@ -10,6 +10,7 @@ import {
   type AiConfig,
   type AiProviderId,
 } from '../utils/aiClient';
+import { EDITOR_PRESETS, type EditorPresetId } from '../utils/presets';
 
 export type EditorThemePreset = 'inherit' | 'light' | 'dark';
 
@@ -23,6 +24,9 @@ interface SettingsModalProps {
   theme: EditorThemePreset;
   docWidth: EditorWidthPreset;
   mode: EditorMode;
+  preset: EditorPresetId;
+  focusMode: boolean;
+  ghostText: boolean;
   showStats: boolean;
   aiConfig: AiConfig;
   selectedTools: string[];
@@ -33,6 +37,9 @@ interface SettingsModalProps {
   onChangeTheme: (theme: EditorThemePreset) => void;
   onChangeDocWidth: (width: EditorWidthPreset) => void;
   onChangeMode: (mode: EditorMode) => void;
+  onChangePreset: (preset: EditorPresetId) => void;
+  onChangeFocusMode: (enabled: boolean) => void;
+  onChangeGhostText: (enabled: boolean) => void;
   onChangeShowStats: (show: boolean) => void;
   onChangeAiConfig: (config: AiConfig) => void;
   onChangeSelectedTools: (tools: string[]) => void;
@@ -44,6 +51,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   theme,
   docWidth,
   mode,
+  preset,
+  focusMode,
+  ghostText,
   showStats,
   aiConfig,
   selectedTools,
@@ -54,6 +64,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   onChangeTheme,
   onChangeDocWidth,
   onChangeMode,
+  onChangePreset,
+  onChangeFocusMode,
+  onChangeGhostText,
   onChangeShowStats,
   onChangeAiConfig,
   onChangeSelectedTools,
@@ -175,6 +188,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       Simple Mode
                     </button>
                   </div>
+                </div>
+
+                {canConfigureTools && (
+                  <div className="ng-field">
+                    <label>Editor Preset</label>
+                    <div className="ng-segmented">
+                      {(Object.keys(EDITOR_PRESETS) as EditorPresetId[]).map((pid) => (
+                        <button
+                          key={pid}
+                          type="button"
+                          className={`excalidraw-btn${preset === pid ? ' is-active' : ''}`}
+                          onClick={() => onChangePreset(pid)}
+                          title={EDITOR_PRESETS[pid].description}
+                        >
+                          {EDITOR_PRESETS[pid].label}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="ng-field-hint">{EDITOR_PRESETS[preset].description}</p>
+                  </div>
+                )}
+
+                <div className="ng-field ng-field-inline">
+                  <label htmlFor="ng-focus-toggle">Focus Mode (dim surrounding blocks)</label>
+                  <input
+                    id="ng-focus-toggle"
+                    type="checkbox"
+                    checked={focusMode}
+                    onChange={(e) => onChangeFocusMode(e.target.checked)}
+                  />
+                </div>
+
+                <div className="ng-field ng-field-inline">
+                  <label htmlFor="ng-ghost-toggle">Inline Ghost Text Autocomplete (Tab to accept)</label>
+                  <input
+                    id="ng-ghost-toggle"
+                    type="checkbox"
+                    checked={ghostText}
+                    onChange={(e) => onChangeGhostText(e.target.checked)}
+                  />
                 </div>
 
                 <div className="ng-field ng-field-inline">
