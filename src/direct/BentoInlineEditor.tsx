@@ -93,12 +93,21 @@ const BentoDirectEditor: React.FC<{
   onChange: (next: BentoBlockData) => void;
 }> = ({ data, onChange }) => {
   const [dragIdx, setDragIdx] = useState<number | null>(null);
-  const preset = data.preset || 'hero-left';
+  const [dragSourceIdx, setDragSourceIdx] = useState<number | null>(null);
+  const preset = data.preset || 'equal';
   const tiles = Array.isArray(data.tiles) && data.tiles.length > 0 ? data.tiles : DEFAULT_BENTO.tiles;
 
   const updateTile = (idx: number, patch: Partial<BentoTile>) => {
     const nextTiles = tiles.map((t, i) => (i === idx ? { ...t, ...patch } : t));
     onChange({ ...data, preset, tiles: nextTiles });
+  };
+
+  const reorderTiles = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+    const next = [...tiles];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onChange({ ...data, preset, tiles: next });
   };
 
   const addTile = (kind: BentoTile['kind'] = 'text') => {
@@ -149,28 +158,7 @@ const BentoDirectEditor: React.FC<{
 
   return (
     <div className="ng-direct-bento">
-      <div className="ng-direct-bento-topbar">
-        <select
-          className="ng-direct-bento-layout-select"
-          aria-label="Bento layout"
-          value={preset}
-          onChange={(e) =>
-            onChange({
-              ...data,
-              preset: e.target.value as BentoBlockData['preset'],
-              tiles,
-            })
-          }
-        >
-          {LAYOUT_PRESETS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className={`editor-bento preset-${preset} ng-direct-bento-grid`}>
+      <div className="editor-bento ng-direct-bento-grid ng-bento-draggable-grid">
         {tiles.map((tile, idx) => {
           const isCoverImage = tile.kind === 'image' && Boolean(tile.url);
           const isImageText = tile.kind === 'image-text' && Boolean(tile.url);
@@ -187,10 +175,26 @@ const BentoDirectEditor: React.FC<{
           return (
             <article
               key={idx}
+              draggable
               className={`editor-bento-tile ng-direct-bento-card ${
                 isCoverImage ? 'is-image' : isImageText ? 'is-image-text' : 'is-text'
-              } ${accentCls}${dragIdx === idx ? ' is-drag-over' : ''}`}
+              } ${accentCls}${dragIdx === idx ? ' is-drag-over' : ''}${dragSourceIdx === idx ? ' is-dragging' : ''}`}
               style={customStyle}
+              onDragStart={(e) => {
+                // Allow text selection inside contentEditable without dragging the whole card
+                const target = e.target as HTMLElement | null;
+                if (target?.closest('[contenteditable="true"], input, button, label')) {
+                  e.preventDefault();
+                  return;
+                }
+                setDragSourceIdx(idx);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('application/x-ng-bento-idx', String(idx));
+              }}
+              onDragEnd={() => {
+                setDragSourceIdx(null);
+                setDragIdx(null);
+              }}
               ref={(el) => {
                 if (!el) return;
                 (el as HTMLElement & { __ngBentoDrop?: (file?: File, url?: string) => void }).__ngBentoDrop = (
@@ -218,6 +222,17 @@ const BentoDirectEditor: React.FC<{
                 e.preventDefault();
                 e.stopPropagation();
                 setDragIdx(null);
+                const fromRaw = e.dataTransfer?.getData('application/x-ng-bento-idx');
+                if (fromRaw !== '' && !Number.isNaN(Number(fromRaw))) {
+                  reorderTiles(Number(fromRaw), idx);
+                  setDragSourceIdx(null);
+                  return;
+                }
+                if (dragSourceIdx !== null) {
+                  reorderTiles(dragSourceIdx, idx);
+                  setDragSourceIdx(null);
+                  return;
+                }
                 const file = e.dataTransfer?.files?.[0];
                 if (file && file.type.startsWith('image/')) {
                   handleImageFile(idx, file);

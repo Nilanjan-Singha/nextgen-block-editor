@@ -1127,37 +1127,36 @@ const DirectCollapsibleEditor: React.FC<{ data: Record<string, any>; onChange: (
   );
 };
 
-/* ── 16. Spoiler (Clean Minimal Blur — No "Click to reveal" text) ─ */
-const DEFAULT_SPOILER = { text: 'Hidden spoiler text — edit directly here.' };
+/* ── 16. Spoiler (User-defined label + full reveal/blur logic) ──── */
+const DEFAULT_SPOILER = { label: 'Spoiler', text: 'Hidden spoiler text — edit directly here.' };
 
 const DirectSpoilerEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const [revealed, setRevealed] = useState(true);
+  const label = data.label ?? DEFAULT_SPOILER.label;
+  const text = data.text ?? DEFAULT_SPOILER.text;
+
   return (
-    <div
-      className={`ng-dp-spoiler-clean${revealed ? ' is-revealed' : ''}`}
-      onClick={() => !revealed && setRevealed(true)}
-    >
-      <div className="ng-dp-spoiler-toggle">
-        <button
-          type="button"
-          className="ng-dp-pill"
-          onClick={(e) => {
-            e.stopPropagation();
-            setRevealed(!revealed);
-          }}
-        >
-          {revealed ? 'Blur' : 'Show'}
+    <div className="ng-dp-card">
+      <div className="ng-dp-topbar" style={{ marginBottom: 6 }}>
+        <InlineText
+          tag="strong"
+          value={label}
+          placeholder="Spoiler title (e.g. Plot Twist)..."
+          onCommit={(nextLabel) => onChange({ ...data, label: nextLabel, text })}
+        />
+        <button type="button" className="ng-dp-pill" onClick={() => setRevealed(!revealed)}>
+          {revealed ? 'Hide Preview' : 'Show'}
         </button>
       </div>
-      <div className={revealed ? '' : 'ng-dp-blurred'}>
+      <div className={revealed ? '' : 'ng-dp-blurred'} onClick={() => !revealed && setRevealed(true)}>
         <InlineText
           tag="p"
-          value={data.text ?? DEFAULT_SPOILER.text}
-          placeholder="Spoiler text..."
-          onCommit={(text) => onChange({ ...data, text })}
+          value={text}
+          placeholder="Hidden spoiler text..."
+          onCommit={(nextText) => onChange({ ...data, label, text: nextText })}
         />
       </div>
     </div>
@@ -1607,8 +1606,15 @@ export function registerDirectMediaAndLayoutBlocks(): void {
       icon: svg('<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/>'),
       defaultData: DEFAULT_SPOILER,
       Editor: DirectSpoilerEditor,
-      toHtml: (d: Record<string, any>) =>
-        `<div class="ng-dp-spoiler-clean" onclick="this.classList.toggle('is-revealed')"><p class="ng-dp-spoiler-text">${String(d.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p></div>`,
+      toHtml: (d: Record<string, any>) => {
+        const lbl = String(d.label || '').trim();
+        const body = String(d.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+        if (lbl) {
+          const safeLbl = lbl.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+          return `<details class="ng-dp-spoiler-details"><summary>${safeLbl}</summary><div class="ng-dp-spoiler-body"><p>${body}</p></div></details>`;
+        }
+        return `<div class="ng-dp-spoiler-clean" onclick="this.classList.toggle('is-revealed')"><p class="ng-dp-spoiler-text">${body}</p></div>`;
+      },
     },
     { type: 'cards', label: 'Feature Cards', icon: svg('<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>'), Editor: DirectCardsEditor },
     { type: 'timeline', label: 'Timeline', icon: svg('<line x1="6" y1="4" x2="6" y2="20"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><line x1="11" y1="7" x2="20" y2="7"/><line x1="11" y1="17" x2="20" y2="17"/>'), Editor: DirectTimelineEditor },

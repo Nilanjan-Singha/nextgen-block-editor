@@ -453,12 +453,18 @@ export function renderFileTreeHtml(d: Partial<FileTreeData>): string {
       .map((line) => {
         const indent = line.search(/\S/);
         const clean = line.trim();
-        const active = clean.endsWith('*');
-        const name = active ? clean.slice(0, -1).trim() : clean;
+        const hashIdx = clean.indexOf('#');
+        const mainRaw = hashIdx !== -1 ? clean.slice(0, hashIdx).trim() : clean;
+        const comment = hashIdx !== -1 ? clean.slice(hashIdx + 1).trim() : '';
+        const active = mainRaw.endsWith('*');
+        const name = active ? mainRaw.slice(0, -1).trim() : mainRaw;
         const isDir = name.endsWith('/');
+        const commentHtml = comment
+          ? ` <span class="ng-ft-comment"># ${escHtml(comment)}</span>`
+          : '';
         return `<li class="ng-ft-item${active ? ' is-active' : ''}" style="padding-left:${
           10 + indent * 10
-        }px">${isDir ? '📂' : '📄'} ${escHtml(name)}</li>`;
+        }px">${isDir ? '📂' : '📄'} ${escHtml(name)}${commentHtml}</li>`;
       })
       .join('') +
     `</ul></div>`

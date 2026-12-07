@@ -3080,3 +3080,89 @@ kbd,
 .ng-dp-ft-row:focus-within .ng-dp-ft-actions {
   opacity: 1;
 }
+
+
+/* ==========================================================================
+   v1.2.3 — FileTree # Comments, Draggable Bento + Menu Cols, Spoiler Details, Button Form
+   ========================================================================== */
+
+.ng-ft-comment {
+  margin-left: 10px;
+  font-size: 12px;
+  color: var(--ng-muted-foreground, #71717a);
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.ng-bento-draggable-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 14px !important;
+}
+
+.ce-block[data-ng-pref-columns="2"] .ng-bento-draggable-grid,
+.ce-block[data-ng-pref-columns="2"] .editor-bento {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.ce-block[data-ng-pref-columns="3"] .ng-bento-draggable-grid,
+.ce-block[data-ng-pref-columns="3"] .editor-bento {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.ce-block[data-ng-pref-columns="4"] .ng-bento-draggable-grid,
+.ce-block[data-ng-pref-columns="4"] .editor-bento {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+.ng-direct-bento-card[draggable="true"] {
+  cursor: grab;
+}
+
+.ng-direct-bento-card.is-dragging {
+  opacity: 0.45;
+  cursor: grabbing;
+}
+
+.ng-dp-spoiler-details {
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 55%, var(--ng-card, #ffffff));
+}
+
+.ng-dp-spoiler-details summary {
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.ng-dp-spoiler-body {
+  margin-top: 8px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ng-dp-btn-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ng-dp-btn-preview-bar {
+  display: flex;
+  align-items: center;
+}
+
+.ng-dp-btn-miniform {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 110px auto;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 720px) {
+  .ng-dp-btn-miniform {
+    grid-template-columns: 1fr;
+  }
+}

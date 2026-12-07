@@ -88,75 +88,107 @@ function btnStyleAttr(variant?: string, customColor?: string): string {
   return ` style="background:${found.bg};border-color:${found.bg};color:${found.fg};"`;
 }
 
-/* ── 1. Upgraded Button (Real Styled Button, Colored Variants) ──── */
-const DEFAULT_BUTTON = { text: 'Get Started', url: 'https://example.com', variant: 'blue', customColor: '' };
+/* ── 1. Upgraded Button (Minimal Form: Text, URL, Type, Color) ──── */
+const DEFAULT_BUTTON = { text: 'Get Started', url: 'https://example.com', styleType: 'solid', color: '#2563eb' };
+
+function computeButtonCss(styleType = 'solid', color = '#2563eb'): React.CSSProperties {
+  const c = color || '#2563eb';
+  if (styleType === 'outline') {
+    return { background: 'transparent', borderColor: c, color: c };
+  }
+  if (styleType === 'soft') {
+    return {
+      background: `color-mix(in srgb, ${c} 16%, transparent)`,
+      borderColor: `color-mix(in srgb, ${c} 32%, transparent)`,
+      color: c,
+    };
+  }
+  if (styleType === 'ghost') {
+    return { background: 'transparent', borderColor: 'transparent', color: c, boxShadow: 'none' };
+  }
+  return { background: c, borderColor: c, color: '#ffffff' };
+}
+
+function computeButtonStyleAttr(styleType = 'solid', color = '#2563eb'): string {
+  const c = escHtml(color || '#2563eb');
+  if (styleType === 'outline') {
+    return ` style="background:transparent;border-color:${c};color:${c};"`;
+  }
+  if (styleType === 'soft') {
+    return ` style="background:color-mix(in srgb, ${c} 16%, transparent);border-color:color-mix(in srgb, ${c} 32%, transparent);color:${c};"`;
+  }
+  if (styleType === 'ghost') {
+    return ` style="background:transparent;border-color:transparent;color:${c};box-shadow:none;"`;
+  }
+  return ` style="background:${c};border-color:${c};color:#ffffff;"`;
+}
 
 const DirectButtonEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
-  const [dlg, setDlg] = useState(false);
   const text = data.text ?? DEFAULT_BUTTON.text;
   const url = data.url ?? DEFAULT_BUTTON.url;
-  const variant = data.variant ?? DEFAULT_BUTTON.variant;
-  const customColor = data.customColor || '';
+  const styleType = data.styleType ?? data.variant ?? DEFAULT_BUTTON.styleType;
+  const color = data.color ?? data.customColor ?? DEFAULT_BUTTON.color;
+
+  const commit = (patch: Record<string, any>) =>
+    onChange({ ...data, text, url, styleType, color, ...patch });
 
   return (
-    <div className="ng-dp-btn-block">
-      <div className="ng-dp-btn-row">
-        <button
-          type="button"
-          className={`ng-cta-real-btn is-${variant}`}
-          style={btnStyleFor(variant, customColor)}
-        >
-          <EditableText
-            tag="span"
-            value={text}
-            placeholder="Button label..."
-            onCommit={(t) => onChange({ ...data, text: t, url, variant, customColor })}
-          />
+    <div className="ng-dp-card ng-dp-btn-form-card">
+      <div className="ng-dp-btn-preview-bar">
+        <button type="button" className="ng-cta-real-btn" style={computeButtonCss(styleType, color)}>
+          {text || 'Button'}
         </button>
-
-        <div className="ng-dp-hover-tools">
-          {BTN_COLORS.map((c) => (
+      </div>
+      <div className="ng-dp-btn-miniform">
+        <input
+          type="text"
+          className="cdx-input"
+          value={text}
+          placeholder="Button text..."
+          onChange={(e) => commit({ text: e.target.value })}
+        />
+        <input
+          type="text"
+          className="cdx-input"
+          value={url}
+          placeholder="https://..."
+          onChange={(e) => commit({ url: e.target.value })}
+        />
+        <select
+          className="cdx-input"
+          value={styleType}
+          aria-label="Button type"
+          onChange={(e) => commit({ styleType: e.target.value })}
+        >
+          <option value="solid">Solid</option>
+          <option value="outline">Outline</option>
+          <option value="soft">Soft</option>
+          <option value="ghost">Ghost</option>
+        </select>
+        <div className="ng-dp-pills" style={{ gap: 5 }}>
+          {['#18181b', '#2563eb', '#10b981', '#7c3aed', '#f59e0b', '#ef4444'].map((hex) => (
             <button
-              key={c.id}
+              key={hex}
               type="button"
-              title={c.label}
-              className={`ng-db-dot${variant === c.id && !customColor ? ' is-active' : ''}`}
-              style={{
-                background: c.id === 'default' ? '#18181b' : c.id === 'outline' ? '#ffffff' : c.bg,
-              }}
-              onClick={() => onChange({ ...data, text, url, variant: c.id, customColor: '' })}
+              className={`ng-db-dot${color === hex ? ' is-active' : ''}`}
+              style={{ background: hex }}
+              onClick={() => commit({ color: hex })}
             />
           ))}
           <input
             type="color"
             className="ng-db-color-input"
-            title="Custom button color"
-            value={customColor || '#2563eb'}
+            title="Custom color"
+            value={color}
             onClick={(e) => e.stopPropagation()}
-            onInput={(e) =>
-              onChange({ ...data, text, url, variant: 'custom', customColor: (e.target as HTMLInputElement).value })
-            }
-            onChange={(e) => onChange({ ...data, text, url, variant: 'custom', customColor: e.target.value })}
+            onInput={(e) => commit({ color: (e.target as HTMLInputElement).value })}
+            onChange={(e) => commit({ color: e.target.value })}
           />
-          <button type="button" className="ng-dp-pill" onClick={() => setDlg(true)}>
-            🔗 Link
-          </button>
         </div>
       </div>
-
-      {dlg && (
-        <MediaUrlDialog
-          title="Set Button Destination URL"
-          placeholder="https://..."
-          initialUrl={url}
-          accept=""
-          onSave={(u) => onChange({ ...data, text, url: u, variant, customColor })}
-          onClose={() => setDlg(false)}
-        />
-      )}
     </div>
   );
 };
@@ -164,11 +196,12 @@ const DirectButtonEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
 function renderButtonHtml(d: Record<string, any>): string {
   const text = escHtml(d.text || 'Button');
   const url = String(d.url || '').trim();
-  const variant = escHtml(d.variant || 'blue');
-  const style = btnStyleAttr(d.variant, d.customColor);
+  const styleType = d.styleType || d.variant || 'solid';
+  const color = d.color || d.customColor || '#2563eb';
+  const style = computeButtonStyleAttr(styleType, color);
   const safeUrl = /^https?:\/\//i.test(url) || /^mailto:/i.test(url) || url.startsWith('#') ? url : '';
   const onclick = safeUrl ? ` onclick="window.open('${escHtml(safeUrl)}','_blank','noopener,noreferrer')"` : '';
-  return `<div class="ng-dp-btn-block"><button type="button" class="ng-cta-real-btn is-${variant}"${style}${onclick}>${text}</button></div>`;
+  return `<div class="ng-dp-btn-block"><button type="button" class="ng-cta-real-btn"${style}${onclick}>${text}</button></div>`;
 }
 
 /* ── 2. Button Group (Multi-Button Row) ─────────────────────────── */

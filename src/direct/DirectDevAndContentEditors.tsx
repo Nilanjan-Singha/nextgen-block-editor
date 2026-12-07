@@ -692,6 +692,7 @@ const DirectFileTreeEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
                 type="text"
                 className="ng-dp-ft-input"
                 value={clean}
+                placeholder="name.ts # optional comment"
                 onChange={(e) =>
                   save(lines.map((x, k) => (k === i ? `${' '.repeat(indent)}${e.target.value}` : x)))
                 }

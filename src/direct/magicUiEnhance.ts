@@ -62,7 +62,10 @@ function enhanceFileTrees(root: ParentNode) {
 
     const items = Array.from(tree.querySelectorAll<HTMLElement>('.ng-ft-item'));
     items.forEach((item) => {
-      const raw = (item.textContent || '').trim();
+      const commentEl = item.querySelector('.ng-ft-comment');
+      const commentText = commentEl?.textContent?.trim() || '';
+      const rawFull = (item.textContent || '').trim();
+      const raw = commentText ? rawFull.replace(commentText, '').trim() : rawFull;
       const isDir = raw.startsWith('📂') || raw.endsWith('/');
       const cleanName = raw.replace(/^[📂📄]\s*/, '');
       const padLeft = parseInt(item.style.paddingLeft || '10', 10);
@@ -73,7 +76,8 @@ function enhanceFileTrees(root: ParentNode) {
         guidesHtml += `<span class="ng-ft-guide" style="left:${d * 18 - 4}px"></span>`;
       }
 
-      item.innerHTML = `${guidesHtml}${isDir ? FOLDER_SVG : FILE_SVG}<span>${cleanName}</span>`;
+      const commentHtml = commentText ? `<span class="ng-ft-comment">${commentText}</span>` : '';
+      item.innerHTML = `${guidesHtml}${isDir ? FOLDER_SVG : FILE_SVG}<span>${cleanName}</span>${commentHtml}`;
 
       if (!isDir) {
         item.addEventListener('click', (e) => {

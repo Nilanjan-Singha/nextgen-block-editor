@@ -1,7 +1,6 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
 import EditorJS, { type OutputData } from '@editorjs/editorjs';
 import DragDrop from 'editorjs-drag-drop';
-import Undo from 'editorjs-undo';
 import { getEditorTools } from '../editorTools';
 import type { BlockEditorHandle, BlockEditorProps, EditorJSData } from '../types';
 import {
@@ -297,6 +296,58 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         };
         latestDocRef.current = sanitizedInitial;
 
+        const cloneDoc = (d: EditorJSData): EditorJSData => JSON.parse(JSON.stringify(d));
+        const history: { stack: EditorJSData[]; index: number; restoring: boolean } = {
+          stack: [cloneDoc(sanitizedInitial)],
+          index: 0,
+          restoring: false,
+        };
+        let historyTimer: number | null = null;
+
+        const pushHistory = (nextDoc: EditorJSData) => {
+          if (history.restoring) return;
+          const snap = cloneDoc(nextDoc);
+          const cur = history.stack[history.index];
+          if (cur && JSON.stringify(cur.blocks) === JSON.stringify(snap.blocks)) return;
+          history.stack = history.stack.slice(0, history.index + 1);
+          history.stack.push(snap);
+          if (history.stack.length > 60) {
+            history.stack.shift();
+          }
+          history.index = history.stack.length - 1;
+        };
+
+        const restoreAt = async (targetIdx: number) => {
+          if (targetIdx < 0 || targetIdx >= history.stack.length) return;
+          history.restoring = true;
+          history.index = targetIdx;
+          const snap = cloneDoc(history.stack[targetIdx]);
+          latestDocRef.current = snap;
+          try {
+            await instance.isReady;
+            await instance.render(snap as unknown as OutputData);
+            onChangeRef.current?.(snap);
+          } catch {
+            // ignore
+          } finally {
+            window.setTimeout(() => {
+              history.restoring = false;
+            }, 120);
+          }
+        };
+
+        const performUndo = () => {
+          if (history.index > 0) {
+            void restoreAt(history.index - 1);
+          }
+        };
+
+        const performRedo = () => {
+          if (history.index < history.stack.length - 1) {
+            void restoreAt(history.index + 1);
+          }
+        };
+
         holder.innerHTML = '';
         const instance = new EditorJS({
           holder,
@@ -306,6 +357,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
             placeholder || 'Write your story, or press / to insert blocks...',
           tools: getEditorTools(true, effectiveTools),
           onChange: async () => {
+            if (history.restoring) return;
             try {
               const saved = await instance.save();
               const filteredBlocks = (saved.blocks || []).filter(
@@ -319,6 +371,8 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
                 .filter(Boolean).length;
               setStats({ words, blocks: filteredBlocks.length });
               onChangeRef.current?.(typed);
+              if (historyTimer) window.clearTimeout(historyTimer);
+              historyTimer = window.setTimeout(() => pushHistory(typed), 260);
             } catch {
               // ignore transient save errors while editing
             }
@@ -327,9 +381,54 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
 
         editorRef.current = instance;
 
+        // Track edits inside custom React blocks for Undo/Redo too
+        const onCustomBlockMutate = (e: Event) => {
+          if (history.restoring) return;
+          const target = e.target as HTMLElement | null;
+          if (!target?.closest('.ng-custom-block')) return;
+          if (historyTimer) window.clearTimeout(historyTimer);
+          historyTimer = window.setTimeout(async () => {
+            if (history.restoring || !editorRef.current) return;
+            try {
+              const saved = await editorRef.current.save();
+              const filteredBlocks = (saved.blocks || []).filter(
+                (b) => !['settings', 'export', 'continueWriting', 'askAi', 'scratch'].includes(b.type)
+              );
+              const typed = { ...saved, blocks: filteredBlocks } as unknown as EditorJSData;
+              latestDocRef.current = typed;
+              pushHistory(typed);
+            } catch {
+              // ignore
+            }
+          }, 350);
+        };
+        holder.addEventListener('input', onCustomBlockMutate, true);
+        holder.addEventListener('change', onCustomBlockMutate, true);
+
+        const onUndoRedoKeys = (e: KeyboardEvent) => {
+          const mod = e.ctrlKey || e.metaKey;
+          if (!mod) return;
+          const target = e.target as HTMLElement | null;
+          if (target?.closest('.ng-cmdk, .ng-modal, .ng-scratch-sticky, .ng-media-dialog')) return;
+          const key = e.key.toLowerCase();
+          if (key === 'z' && !e.shiftKey) {
+            e.preventDefault();
+            e.stopPropagation();
+            performUndo();
+          } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+            e.preventDefault();
+            e.stopPropagation();
+            performRedo();
+          }
+        };
+        shellOrHolder.addEventListener('keydown', onUndoRedoKeys, true);
+
         try {
           await instance.isReady;
           if (cancelled) {
+            holder.removeEventListener('input', onCustomBlockMutate, true);
+            holder.removeEventListener('change', onCustomBlockMutate, true);
+            shellOrHolder.removeEventListener('keydown', onUndoRedoKeys, true);
             instance.destroy();
             return;
           }
@@ -338,11 +437,7 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
           } catch {
             // ignore
           }
-          try {
-            undoRef.current = new Undo({ editor: instance });
-          } catch {
-            // ignore
-          }
+          undoRef.current = { undo: performUndo, redo: performRedo };
           onReadyRef.current?.();
         } catch {
           // ignore if destroyed before ready

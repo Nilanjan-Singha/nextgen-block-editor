@@ -319,6 +319,7 @@ const BLOCK_MENU_CONFIGS: Record<string, MenuRowConfig[]> = {
       options: [
         { id: '2', label: '2' },
         { id: '3', label: '3' },
+        { id: '4', label: '4' },
       ],
     },
     DENSITY_ROW,
