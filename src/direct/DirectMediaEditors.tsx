@@ -43,6 +43,23 @@ export function normalizeEmbedUrl(raw: string): string {
     if (host === 'figma.com' && !u.pathname.startsWith('/embed')) {
       return `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(trimmed)}`;
     }
+    // X / Twitter post embed
+    if (host === 'x.com' || host === 'twitter.com' || host === 'mobile.twitter.com') {
+      const m = u.pathname.match(/\/status\/(\d+)/);
+      if (m) return `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}`;
+    }
+    // Instagram post / reel embed
+    if (host === 'instagram.com' || host === 'instagr.am') {
+      const m = u.pathname.match(/^\/(p|reel|tv)\/([^/?#]+)/);
+      if (m) return `https://www.instagram.com/${m[1]}/${m[2]}/embed`;
+    }
+    // LinkedIn post / activity embed
+    if (host === 'linkedin.com') {
+      const urnMatch = trimmed.match(/urn:li:(?:activity|share|ugcPost):\d+/i);
+      if (urnMatch) return `https://www.linkedin.com/embed/feed/update/${urnMatch[0]}`;
+      const idMatch = u.pathname.match(/activity-(\d+)/);
+      if (idMatch) return `https://www.linkedin.com/embed/feed/update/urn:li:activity:${idMatch[1]}`;
+    }
   } catch {
     // keep trimmed URL as-is
   }
@@ -282,13 +299,27 @@ const DirectEmbedEditor: React.FC<{
           🔗 Change Embed URL
         </button>
       </div>
-      <div className="editor-embed-wrap" data-align={data.align || 'center'} data-size={data.size || 'medium'}>
-        <iframe key={embedUrl} src={embedUrl} title={data.caption || 'Embed'} loading="lazy" allowFullScreen />
+      <div
+        className={`editor-embed-wrap ng-embed-centered${
+          /platform\.twitter\.com|instagram\.com|linkedin\.com\/embed/i.test(embedUrl) ? ' is-social-embed' : ''
+        }`}
+        data-align={data.align || 'center'}
+        data-size={data.size || 'medium'}
+      >
+        <iframe
+          key={embedUrl}
+          src={embedUrl}
+          title={data.caption || 'Embed'}
+          loading="lazy"
+          scrolling="no"
+          frameBorder={0}
+          allowFullScreen
+        />
       </div>
       {dialogOpen && (
         <MediaUrlDialog
-          title="Set Embed URL (YouTube, Vimeo, Figma, etc.)"
-          placeholder="https://youtube.com/watch?v=..."
+          title="Set Embed URL (X, Instagram, LinkedIn, YouTube, Vimeo, Figma)"
+          placeholder="https://x.com/... or https://youtube.com/watch?v=..."
           initialUrl={data.embed || ''}
           accept=""
           onSave={setEmbed}
@@ -299,10 +330,12 @@ const DirectEmbedEditor: React.FC<{
   );
 };
 
-/* ── 3. Direct-Preview Masonry & Gallery Editor ─────────────────── */
+/* ── 3. Direct-Preview Masonry & Gallery Editor (Horizontal + Vertical resize on Masonry) ── */
 interface MasonryItem {
   url: string;
   caption?: string;
+  colSpan?: number;
+  height?: number;
 }
 interface MasonryBlockData extends Record<string, unknown> {
   columns?: number;
@@ -311,17 +344,19 @@ interface MasonryBlockData extends Record<string, unknown> {
 
 const createDirectGridMediaEditor = (kind: 'masonry' | 'gallery') => {
   const defaultItems: MasonryItem[] = [
-    { url: 'https://placehold.co/360x420/f4f4f5/52525b?text=Photo+1', caption: '' },
-    { url: 'https://placehold.co/360x280/e4e4e7/3f3f46?text=Photo+2', caption: '' },
-    { url: 'https://placehold.co/360x360/f4f4f5/52525b?text=Photo+3', caption: '' },
+    { url: 'https://placehold.co/360x420/f4f4f5/52525b?text=Photo+1', caption: '', colSpan: 1, height: 240 },
+    { url: 'https://placehold.co/360x280/e4e4e7/3f3f46?text=Photo+2', caption: '', colSpan: 1, height: 190 },
+    { url: 'https://placehold.co/360x360/f4f4f5/52525b?text=Photo+3', caption: '', colSpan: 1, height: 220 },
   ];
 
   const DirectGridMedia: React.FC<{
     data: MasonryBlockData;
     onChange: (next: MasonryBlockData) => void;
   }> = ({ data, onChange }) => {
+    const gridRef = React.useRef<HTMLDivElement | null>(null);
     const [editIdx, setEditIdx] = useState<number | null>(null);
     const [addingNew, setAddingNew] = useState(false);
+    const [resizing, setResizing] = useState<{ idx: number; colSpan: number; height: number } | null>(null);
     const items: MasonryItem[] =
       Array.isArray(data.items) && data.items.length > 0
         ? data.items.map((it) => (typeof it === 'string' ? { url: it, caption: '' } : it))
@@ -342,16 +377,70 @@ const createDirectGridMediaEditor = (kind: 'masonry' | 'gallery') => {
     const addNew = (url: string) => {
       const clean = url.trim();
       if (!clean) return;
-      saveItems([...items, { url: clean, caption: '' }]);
+      saveItems([...items, { url: clean, caption: '', colSpan: 1, height: 220 }]);
+    };
+
+    const startMasonryResize = (
+      e: React.PointerEvent<HTMLDivElement>,
+      idx: number,
+      axis: 'x' | 'y' | 'xy'
+    ) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const gridEl = gridRef.current;
+      const tileEl = e.currentTarget.closest('.ng-direct-grid-tile') as HTMLElement | null;
+      if (!gridEl || !tileEl) return;
+
+      const maxCols = Math.max(2, Math.min(4, Number(data.columns) || 3));
+      const colUnit = Math.max(80, gridEl.getBoundingClientRect().width / maxCols);
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const startW = tileEl.getBoundingClientRect().width;
+      const imgEl = tileEl.querySelector('img');
+      const startH = items[idx]?.height || (imgEl ? imgEl.getBoundingClientRect().height : 220);
+
+      let liveCol = Math.max(1, Math.min(maxCols, items[idx]?.colSpan || 1));
+      let liveH = Math.max(110, Math.min(560, Math.round(startH)));
+      setResizing({ idx, colSpan: liveCol, height: liveH });
+
+      const onMove = (ev: PointerEvent) => {
+        if (axis === 'x' || axis === 'xy') {
+          liveCol = Math.max(1, Math.min(maxCols, Math.round((startW + (ev.clientX - startX)) / colUnit)));
+        }
+        if (axis === 'y' || axis === 'xy') {
+          liveH = Math.max(110, Math.min(560, Math.round(startH + (ev.clientY - startY))));
+        }
+        setResizing({ idx, colSpan: liveCol, height: liveH });
+      };
+
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        setResizing(null);
+        updateAt(idx, { colSpan: liveCol, height: liveH });
+      };
+
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
     };
 
     return (
       <div className="ng-direct-media-wrap">
-        <div className={kind === 'masonry' ? `editor-masonry cols-${data.columns || 3}` : 'editor-gallery'}>
-          {items.map((it, idx) => (
+        <div
+          ref={gridRef}
+          className={kind === 'masonry' ? `editor-masonry ng-masonry-resizable cols-${data.columns || 3}` : 'editor-gallery'}
+        >
+          {items.map((it, idx) => {
+            const isRes = resizing?.idx === idx;
+            const colSpan = isRes ? resizing.colSpan : Math.max(1, it.colSpan || 1);
+            const height = isRes ? resizing.height : it.height;
+            return (
             <figure
               key={idx}
-              className="ng-direct-grid-tile ng-direct-media-drop"
+              className={`ng-direct-grid-tile ng-direct-media-drop${isRes ? ' is-resizing' : ''}`}
+              style={kind === 'masonry' ? { gridColumn: `span ${colSpan}`, position: 'relative' } : undefined}
               ref={(el) => {
                 if (!el) return;
                 (el as HTMLElement & { __ngMediaDrop?: (f?: File, u?: string) => void }).__ngMediaDrop = (
@@ -382,22 +471,30 @@ const createDirectGridMediaEditor = (kind: 'masonry' | 'gallery') => {
               <img
                 src={it.url}
                 alt={it.caption || ''}
+                style={kind === 'masonry' && height ? { height: `${height}px`, width: '100%', objectFit: 'cover' } : undefined}
                 onClick={() => setEditIdx(idx)}
                 title="Click to change URL or drop image"
               />
               {kind === 'masonry' && (
-                <figcaption
-                  className="ng-direct-media-cap ng-db-editable"
-                  contentEditable
-                  suppressContentEditableWarning
-                  data-placeholder="Caption..."
-                  onBlur={(e) => updateAt(idx, { caption: e.currentTarget.textContent || '' })}
-                >
-                  {it.caption || ''}
-                </figcaption>
+                <>
+                  <figcaption
+                    className="ng-direct-media-cap ng-db-editable"
+                    contentEditable
+                    suppressContentEditableWarning
+                    data-placeholder="Caption..."
+                    onBlur={(e) => updateAt(idx, { caption: e.currentTarget.textContent || '' })}
+                  >
+                    {it.caption || ''}
+                  </figcaption>
+                  <div className="ng-bento-resize-e" title="Drag to resize width" onPointerDown={(e) => startMasonryResize(e, idx, 'x')} />
+                  <div className="ng-bento-resize-s" title="Drag to resize height" onPointerDown={(e) => startMasonryResize(e, idx, 'y')} />
+                  <div className="ng-bento-resize-se" title="Drag to resize image" onPointerDown={(e) => startMasonryResize(e, idx, 'xy')} />
+                  {isRes && <div className="ng-bento-size-badge">{colSpan} col × {height}px</div>}
+                </>
               )}
             </figure>
-          ))}
+            );
+          })}
 
           <div
             role="button"
@@ -553,6 +650,18 @@ export function registerDirectMediaBlocks(): void {
     icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>',
     defaultData: { embed: DEFAULT_YT, align: 'center', size: 'medium', caption: '' },
     Editor: DirectEmbedEditor,
+    toHtml: (d: EmbedBlockData) => {
+      const raw = String(d.embed || d.url || d.source || DEFAULT_YT);
+      const src = normalizeEmbedUrl(raw) || DEFAULT_YT;
+      const isSocial = /platform\.twitter\.com|instagram\.com|linkedin\.com\/embed/i.test(src);
+      const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      const cap = d.caption ? `<figcaption class="ng-direct-media-cap">${esc(String(d.caption))}</figcaption>` : '';
+      return `<figure class="ng-direct-media-wrap"><div class="editor-embed-wrap ng-embed-centered${
+        isSocial ? ' is-social-embed' : ''
+      }" data-align="${esc(String(d.align || 'center'))}" data-size="${esc(String(d.size || 'medium'))}"><iframe src="${esc(
+        src
+      )}" title="${esc(String(d.caption || 'Embed'))}" loading="lazy" scrolling="no" frameborder="0" allowfullscreen></iframe></div>${cap}</figure>`;
+    },
   });
 
   registerBlock<MasonryBlockData>({

@@ -168,26 +168,15 @@ const DirectButtonEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
           <option value="soft">Soft</option>
           <option value="ghost">Ghost</option>
         </select>
-        <div className="ng-dp-pills" style={{ gap: 5 }}>
-          {['#18181b', '#2563eb', '#10b981', '#7c3aed', '#f59e0b', '#ef4444'].map((hex) => (
-            <button
-              key={hex}
-              type="button"
-              className={`ng-db-dot${color === hex ? ' is-active' : ''}`}
-              style={{ background: hex }}
-              onClick={() => commit({ color: hex })}
-            />
-          ))}
-          <input
-            type="color"
-            className="ng-db-color-input"
-            title="Custom color"
-            value={color}
-            onClick={(e) => e.stopPropagation()}
-            onInput={(e) => commit({ color: (e.target as HTMLInputElement).value })}
-            onChange={(e) => commit({ color: e.target.value })}
-          />
-        </div>
+        <input
+          type="color"
+          className="ng-db-color-input"
+          title="Pick button color"
+          value={color}
+          onClick={(e) => e.stopPropagation()}
+          onInput={(e) => commit({ color: (e.target as HTMLInputElement).value })}
+          onChange={(e) => commit({ color: e.target.value })}
+        />
       </div>
     </div>
   );
@@ -339,18 +328,21 @@ const DirectSimpleTestimonialEditor: React.FC<{ data: Record<string, any>; onCha
     onChange({ ...data, quote, author, role, avatarUrl, stars, ...patch });
 
   return (
-    <figure className="ng-dp-simple-testimonial">
-      <div className="ng-dp-st-stars">
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            className={`ng-dp-star ${n <= stars ? 'is-on' : ''}`}
-            onClick={() => commit({ stars: n })}
-          >
-            ★
-          </button>
-        ))}
+    <figure className="ng-dp-simple-testimonial ng-dp-testimonial-pro">
+      <div className="ng-dp-st-top">
+        <span className="ng-dp-st-mark" aria-hidden="true">“</span>
+        <div className="ng-dp-st-stars">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <button
+              key={n}
+              type="button"
+              className={`ng-dp-star ${n <= stars ? 'is-on' : ''}`}
+              onClick={() => commit({ stars: n })}
+            >
+              ★
+            </button>
+          ))}
+        </div>
       </div>
       <EditableText
         tag="p"
@@ -375,7 +367,7 @@ const DirectSimpleTestimonialEditor: React.FC<{ data: Record<string, any>; onCha
         >
           {avatarUrl ? <img src={avatarUrl} alt={author} /> : <span>{(author || 'A')[0]?.toUpperCase()}</span>}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <div className="ng-dp-st-author-meta">
           <EditableText tag="strong" value={author} placeholder="Author name..." onCommit={(a) => commit({ author: a })} />
           <EditableText tag="small" className="ng-dp-muted" value={role} placeholder="Role / Company..." onCommit={(r) => commit({ role: r })} />
         </div>
@@ -672,9 +664,9 @@ export function registerDirectExtraBlocks(): void {
 
   registerBlock({
     type: 'simpleCard',
-    label: 'Simple Card',
+    label: 'Card',
     icon: svg('<rect x="3" y="4" width="18" height="16" rx="3"/><line x1="7" y1="10" x2="14" y2="10"/><line x1="7" y1="14" x2="17" y2="14"/>'),
-    defaultData: DEFAULT_SIMPLE_CARD,
+    defaultData: { ...DEFAULT_SIMPLE_CARD, title: 'Card Title' },
     Editor: DirectSimpleCardEditor,
     toHtml: renderSimpleCardHtml,
   });

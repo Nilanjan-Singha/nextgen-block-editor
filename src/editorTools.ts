@@ -72,6 +72,7 @@ import {
   DialogueTool,
   EisenhowerMatrixTool,
   EmojiTool,
+  IconPickerTool,
   ExcalidrawTool,
   FaqTool,
   FlashcardTool,
@@ -1899,6 +1900,7 @@ export function getEditorTools(
     callout: CalloutTool as unknown as ToolConstructable,
     hotkey: HotkeyTool as unknown as ToolConstructable,
     emoji: EmojiTool as unknown as ToolConstructable,
+    icons: IconPickerTool as unknown as ToolConstructable,
     scratch: ScratchTool as unknown as ToolConstructable,
     alert: AlertTool as unknown as ToolConstructable,
 

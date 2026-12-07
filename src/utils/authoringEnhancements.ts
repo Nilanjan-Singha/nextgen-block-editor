@@ -26,14 +26,12 @@ export function getRecentTools(): string[] {
 
 /* ── 1. Fuzzy Slash Search + Recently Used Ranking ──────────────── */
 export function attachFuzzySlashAndRecents(container: HTMLElement): () => void {
-  const onInput = (e: Event) => {
-    const input = e.target as HTMLInputElement | null;
-    if (!input || !input.closest('.ce-popover__search')) return;
+  const applyAliasFilter = (input: HTMLInputElement) => {
     const q = input.value.trim().toLowerCase();
     const popover = input.closest('.ce-popover');
-    if (!popover) return;
+    if (!popover || !q) return;
     const items = Array.from(popover.querySelectorAll<HTMLElement>('.ce-popover-item'));
-    if (!q) return;
+    let visibleCount = 0;
 
     items.forEach((item) => {
       const name = item.dataset.itemName || '';
@@ -44,8 +42,23 @@ export function attachFuzzySlashAndRecents(container: HTMLElement): () => void {
       if (matchesAlias || matchesTitle) {
         item.classList.remove('ce-popover-item--hidden');
         item.style.display = '';
+        visibleCount++;
       }
     });
+
+    const nothingEl = popover.querySelector<HTMLElement>('.ce-popover__nothing-found-message');
+    if (nothingEl && visibleCount > 0) {
+      nothingEl.classList.remove('ce-popover__nothing-found-message--displayed');
+      nothingEl.style.display = 'none';
+    }
+  };
+
+  const onInput = (e: Event) => {
+    const input = e.target as HTMLInputElement | null;
+    if (!input || !input.closest('.ce-popover__search')) return;
+    // Run after Editor.js built-in filter finishes hiding non-title matches
+    queueMicrotask(() => applyAliasFilter(input));
+    setTimeout(() => applyAliasFilter(input), 10);
   };
 
   const onClick = (e: Event) => {
@@ -57,9 +70,11 @@ export function attachFuzzySlashAndRecents(container: HTMLElement): () => void {
   };
 
   container.addEventListener('input', onInput, true);
+  container.addEventListener('keyup', onInput, true);
   container.addEventListener('click', onClick, true);
   return () => {
     container.removeEventListener('input', onInput, true);
+    container.removeEventListener('keyup', onInput, true);
     container.removeEventListener('click', onClick, true);
   };
 }

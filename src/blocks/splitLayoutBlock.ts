@@ -152,13 +152,20 @@ export class SplitLayoutTool {
         pane.appendChild(titleIn);
 
         if (col.kind === 'image') {
+          const preview = document.createElement('img');
+          preview.className = 'ng-split-img-preview';
+          preview.src = col.imageUrl || 'https://placehold.co/480x240/f4f4f5/52525b?text=Image+Preview';
+          preview.alt = col.title || 'Column image';
+          pane.appendChild(preview);
+
           const urlIn = document.createElement('input');
           urlIn.className = 'cdx-input';
           urlIn.type = 'url';
-          urlIn.placeholder = 'Image URL';
+          urlIn.placeholder = 'Paste image URL...';
           urlIn.value = col.imageUrl || '';
           urlIn.oninput = () => {
             col.imageUrl = urlIn.value;
+            preview.src = urlIn.value.trim() || 'https://placehold.co/480x240/f4f4f5/52525b?text=Image+Preview';
           };
           pane.appendChild(urlIn);
         } else {
@@ -178,6 +185,22 @@ export class SplitLayoutTool {
         if (idx < this.data.columns.length - 1) {
           const handle = document.createElement('div');
           handle.className = 'ng-split-gutter';
+
+          const swapBtn = document.createElement('button');
+          swapBtn.type = 'button';
+          swapBtn.className = 'ng-split-swap-btn';
+          swapBtn.title = 'Swap adjacent columns';
+          swapBtn.textContent = '⇄';
+          swapBtn.onmousedown = (e) => e.stopPropagation();
+          swapBtn.onclick = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const tmp = this.data.columns[idx];
+            this.data.columns[idx] = this.data.columns[idx + 1];
+            this.data.columns[idx + 1] = tmp;
+            paintCols();
+          };
+          handle.appendChild(swapBtn);
           handle.title = 'Drag to resize columns';
           handle.addEventListener('pointerdown', (ev) => {
             ev.preventDefault();

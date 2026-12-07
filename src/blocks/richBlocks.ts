@@ -3,7 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Excalidraw, exportToCanvas } from '@excalidraw/excalidraw';
 import Chart, { type ChartConfiguration } from 'chart.js/auto';
 import katex from 'katex';
-import { openEmojiSideMenu } from '../utils/emojiSidePicker';
+import { openEmojiSideMenu, openInlineIconPicker } from '../utils/emojiSidePicker';
 
 export interface LatexData {
   tex: string;
@@ -3241,6 +3241,80 @@ export class EmojiTool {
       label: this.data.label?.trim() || '',
       size: this.data.size,
     };
+  }
+}
+
+export class IconPickerTool {
+  private data: { iconId?: string; svg?: string };
+  private api?: EmojiTool['api'];
+  private isNewInsert: boolean;
+  private anchorEl: HTMLElement | null = null;
+
+  static get toolbox() {
+    return {
+      title: 'Icons',
+      icon: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
+    };
+  }
+
+  constructor({ data, api }: { data?: { iconId?: string; svg?: string }; api?: EmojiTool['api'] }) {
+    this.isNewInsert = !data?.iconId;
+    this.api = api;
+    this.data = { iconId: data?.iconId ?? '', svg: data?.svg ?? '' };
+  }
+
+  private openPickerAtAnchor() {
+    if (!this.anchorEl) return;
+    const rect = this.anchorEl.getBoundingClientRect();
+    openInlineIconPicker({
+      anchorRect: rect,
+      onSelect: (entry, svgHtml) => {
+        const inlineHtml = `<span class="ng-inline-icon" contenteditable="false" data-icon-id="${entry.id}" title="${entry.label}">${svgHtml}</span>&nbsp;`;
+        if (this.isNewInsert && this.api?.blocks) {
+          const blockEl = this.anchorEl?.closest('.ce-block');
+          const parent = blockEl?.parentElement;
+          const domIdx = blockEl && parent ? Array.from(parent.children).indexOf(blockEl) : -1;
+          const idx = domIdx >= 0 ? domIdx : this.api.blocks.getCurrentBlockIndex();
+          if (idx >= 0) {
+            this.api.blocks.insert('paragraph', { text: inlineHtml }, {}, idx + 1, true);
+            this.api.blocks.delete(idx);
+            window.requestAnimationFrame(() => {
+              this.api?.caret?.setToBlock(idx, 'end');
+            });
+          }
+          return;
+        }
+        this.data = { iconId: entry.id, svg: svgHtml };
+        if (this.anchorEl) {
+          this.anchorEl.innerHTML = `${svgHtml} <span>${entry.label}</span>`;
+        }
+      },
+    });
+  }
+
+  render(): HTMLElement {
+    const wrap = document.createElement('div');
+    wrap.className = 'editor-emoji-inline-wrap';
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'b2 editor-emoji-inline-anchor';
+    btn.innerHTML = this.data.svg ? `${this.data.svg} <span>Pick icon</span>` : '✨ Pick icon';
+    btn.addEventListener('click', () => this.openPickerAtAnchor());
+    this.anchorEl = btn;
+
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
+  rendered() {
+    if (this.isNewInsert) {
+      window.requestAnimationFrame(() => this.openPickerAtAnchor());
+    }
+  }
+
+  save() {
+    return this.data;
   }
 }
 

@@ -5,24 +5,20 @@ import { escHtml } from '../utils/blocksToHtml';
 interface BentoTile {
   kind: 'text' | 'image' | 'image-text';
   url?: string;
+  icon?: string;
+  showIcon?: boolean;
   title?: string;
   text?: string;
   accent?: string;
   customColor?: string;
+  colSpan?: number;
+  rowSpan?: number;
 }
 
 interface BentoBlockData extends Record<string, unknown> {
-  preset: 'hero-left' | 'hero-top' | 'equal' | '2x2' | 'spotlight';
+  preset?: 'hero-left' | 'hero-top' | 'equal' | '2x2' | 'spotlight';
   tiles: BentoTile[];
 }
-
-const LAYOUT_PRESETS: Array<{ id: BentoBlockData['preset']; label: string }> = [
-  { id: 'hero-left', label: 'Hero Left' },
-  { id: 'hero-top', label: 'Hero Top' },
-  { id: 'equal', label: 'Equal' },
-  { id: '2x2', label: '2×2' },
-  { id: 'spotlight', label: 'Spotlight' },
-];
 
 const ACCENT_SWATCHES: Array<{ id: string; hex: string; label: string }> = [
   { id: 'neutral', hex: '#71717a', label: 'Neutral' },
@@ -33,26 +29,32 @@ const ACCENT_SWATCHES: Array<{ id: string; hex: string; label: string }> = [
 ];
 
 const DEFAULT_BENTO: BentoBlockData = {
-  preset: 'hero-left',
+  preset: 'equal',
   tiles: [
     {
       kind: 'image-text',
       url: 'https://placehold.co/600x320/18181b/f4f4f5?text=Drop+Image+Here',
       title: 'Visual Showcase',
-      text: 'Image + text card — drop any image here and edit the copy below.',
+      text: 'Image + text card — drag any edge or corner to resize.',
       accent: 'neutral',
+      colSpan: 2,
+      rowSpan: 1,
     },
     {
       kind: 'text',
-      title: 'Edit Right on the Preview',
-      text: 'Click any heading or paragraph to type directly — no form needed.',
+      title: 'Resizable Bento Card',
+      text: 'Drag the right edge, bottom edge, or corner handle to adjust width and height.',
       accent: 'indigo',
+      colSpan: 1,
+      rowSpan: 1,
     },
     {
       kind: 'text',
       title: 'Custom Colors & Media',
       text: 'Hover any tile to pick a custom color, add an image, or delete it.',
       accent: 'emerald',
+      colSpan: 1,
+      rowSpan: 1,
     },
   ],
 };
@@ -92,14 +94,81 @@ const BentoDirectEditor: React.FC<{
   data: BentoBlockData;
   onChange: (next: BentoBlockData) => void;
 }> = ({ data, onChange }) => {
+  const gridRef = useRef<HTMLDivElement | null>(null);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [dragSourceIdx, setDragSourceIdx] = useState<number | null>(null);
+  const [resizingState, setResizingState] = useState<{
+    idx: number;
+    colSpan: number;
+    rowSpan: number;
+  } | null>(null);
+
   const preset = data.preset || 'equal';
   const tiles = Array.isArray(data.tiles) && data.tiles.length > 0 ? data.tiles : DEFAULT_BENTO.tiles;
 
   const updateTile = (idx: number, patch: Partial<BentoTile>) => {
     const nextTiles = tiles.map((t, i) => (i === idx ? { ...t, ...patch } : t));
     onChange({ ...data, preset, tiles: nextTiles });
+  };
+
+  const startResize = (
+    e: React.PointerEvent<HTMLDivElement>,
+    idx: number,
+    axis: 'x' | 'y' | 'xy'
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const gridEl = gridRef.current;
+    const cardEl = e.currentTarget.closest('.ng-direct-bento-card') as HTMLElement | null;
+    if (!gridEl || !cardEl) return;
+
+    const computedCols = getComputedStyle(gridEl)
+      .gridTemplateColumns.split(' ')
+      .filter((s) => s.trim().length > 0).length;
+    const maxCols = Math.max(2, Math.min(4, computedCols || 3));
+    const gridRect = gridEl.getBoundingClientRect();
+    const cardRect = cardEl.getBoundingClientRect();
+    const colUnit = Math.max(80, gridRect.width / maxCols);
+    const rowUnit = 160;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startW = cardRect.width;
+    const startH = cardRect.height;
+
+    const initialCol = Math.max(1, Math.min(maxCols, tiles[idx]?.colSpan || 1));
+    const initialRow = Math.max(1, Math.min(3, tiles[idx]?.rowSpan || 1));
+
+    let liveCol = initialCol;
+    let liveRow = initialRow;
+    setResizingState({ idx, colSpan: liveCol, rowSpan: liveRow });
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (axis === 'x' || axis === 'xy') {
+        liveCol = Math.max(1, Math.min(maxCols, Math.round((startW + dx) / colUnit)));
+      }
+      if (axis === 'y' || axis === 'xy') {
+        liveRow = Math.max(1, Math.min(3, Math.round((startH + dy) / rowUnit)));
+      }
+      setResizingState({ idx, colSpan: liveCol, rowSpan: liveRow });
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      setResizingState(null);
+      if (liveCol !== initialCol || liveRow !== initialRow) {
+        updateTile(idx, { colSpan: liveCol, rowSpan: liveRow });
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
   };
 
   const reorderTiles = (fromIdx: number, toIdx: number) => {
@@ -123,12 +192,16 @@ const BentoDirectEditor: React.FC<{
               title: 'Image + Text Card',
               text: 'Drop an image above and write your description here.',
               accent: 'neutral',
+              colSpan: 1,
+              rowSpan: 1,
             }
           : {
               kind: 'text',
               title: 'Untitled Card',
-              text: 'Click here to write or drop an image onto this card.',
+              text: 'Click here to write or drag the edges to resize.',
               accent: 'neutral',
+              colSpan: 1,
+              rowSpan: 1,
             },
       ],
     });
@@ -158,43 +231,36 @@ const BentoDirectEditor: React.FC<{
 
   return (
     <div className="ng-direct-bento">
-      <div className="editor-bento ng-direct-bento-grid ng-bento-draggable-grid">
+      <div ref={gridRef} className="editor-bento ng-direct-bento-grid ng-bento-draggable-grid">
         {tiles.map((tile, idx) => {
           const isCoverImage = tile.kind === 'image' && Boolean(tile.url);
           const isImageText = tile.kind === 'image-text' && Boolean(tile.url);
           const accentCls = tile.accent && tile.accent !== 'neutral' ? `accent-${tile.accent}` : '';
-          const customStyle: React.CSSProperties | undefined =
-            tile.customColor && !isCoverImage
+          const isResizing = resizingState?.idx === idx;
+          const colSpan = isResizing ? resizingState.colSpan : Math.max(1, tile.colSpan || 1);
+          const rowSpan = isResizing ? resizingState.rowSpan : Math.max(1, tile.rowSpan || 1);
+
+          const cardStyle: React.CSSProperties = {
+            gridColumn: `span ${colSpan}`,
+            gridRow: `span ${rowSpan}`,
+            ...(tile.customColor && !isCoverImage
               ? ({
                   '--bento-tint': tile.customColor,
                   background: `color-mix(in srgb, ${tile.customColor} 16%, var(--ng-card, #ffffff))`,
                   borderColor: `color-mix(in srgb, ${tile.customColor} 45%, var(--ng-border, #e4e4e7))`,
                 } as React.CSSProperties)
-              : undefined;
+              : {}),
+          };
 
           return (
             <article
               key={idx}
-              draggable
               className={`editor-bento-tile ng-direct-bento-card ${
                 isCoverImage ? 'is-image' : isImageText ? 'is-image-text' : 'is-text'
-              } ${accentCls}${dragIdx === idx ? ' is-drag-over' : ''}${dragSourceIdx === idx ? ' is-dragging' : ''}`}
-              style={customStyle}
-              onDragStart={(e) => {
-                // Allow text selection inside contentEditable without dragging the whole card
-                const target = e.target as HTMLElement | null;
-                if (target?.closest('[contenteditable="true"], input, button, label')) {
-                  e.preventDefault();
-                  return;
-                }
-                setDragSourceIdx(idx);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('application/x-ng-bento-idx', String(idx));
-              }}
-              onDragEnd={() => {
-                setDragSourceIdx(null);
-                setDragIdx(null);
-              }}
+              } ${accentCls}${dragIdx === idx ? ' is-drag-over' : ''}${dragSourceIdx === idx ? ' is-dragging' : ''}${
+                isResizing ? ' is-resizing' : ''
+              }`}
+              style={cardStyle}
               ref={(el) => {
                 if (!el) return;
                 (el as HTMLElement & { __ngBentoDrop?: (file?: File, url?: string) => void }).__ngBentoDrop = (
@@ -245,8 +311,25 @@ const BentoDirectEditor: React.FC<{
                 }
               }}
             >
-              {/* Floating hover controls: Swatches + Working Color Picker + Mode Toggle + Image + Delete */}
+              {/* Floating hover controls: Optional Reorder Grip + Swatches + Color Picker + Mode + Image + Delete */}
               <div className="ng-direct-bento-tools" onClick={(e) => e.stopPropagation()}>
+                <span
+                  className="ng-db-icon-btn ng-bento-drag-grip"
+                  title="Drag to reorder card"
+                  draggable
+                  onDragStart={(e) => {
+                    e.stopPropagation();
+                    setDragSourceIdx(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('application/x-ng-bento-idx', String(idx));
+                  }}
+                  onDragEnd={() => {
+                    setDragSourceIdx(null);
+                    setDragIdx(null);
+                  }}
+                >
+                  ⋮⋮
+                </span>
                 {!isCoverImage && (
                   <div className="ng-direct-bento-swatches">
                     {ACCENT_SWATCHES.map((sw) => (
@@ -279,6 +362,22 @@ const BentoDirectEditor: React.FC<{
                       }
                     />
                   </div>
+                )}
+
+                {!isCoverImage && (
+                  <button
+                    type="button"
+                    className="ng-db-icon-btn"
+                    title={tile.showIcon ? 'Hide icon' : 'Add optional icon'}
+                    onClick={() =>
+                      updateTile(idx, {
+                        showIcon: !tile.showIcon,
+                        icon: tile.icon || '✨',
+                      })
+                    }
+                  >
+                    {tile.showIcon ? '😀' : '+😀'}
+                  </button>
                 )}
 
                 {Boolean(tile.url) && (
@@ -345,6 +444,15 @@ const BentoDirectEditor: React.FC<{
                     <img src={tile.url} alt={tile.title || ''} />
                   </div>
                   <div className="ng-db-body">
+                    {tile.showIcon && (
+                      <BentoEditable
+                        tag="div"
+                        className="ng-db-tile-icon"
+                        value={tile.icon || '✨'}
+                        placeholder="✨"
+                        onCommit={(icon) => updateTile(idx, { icon })}
+                      />
+                    )}
                     <BentoEditable
                       tag="h3"
                       className="ng-db-heading"
@@ -363,6 +471,15 @@ const BentoDirectEditor: React.FC<{
                 </div>
               ) : (
                 <div className="ng-db-body">
+                  {tile.showIcon && (
+                    <BentoEditable
+                      tag="div"
+                      className="ng-db-tile-icon"
+                      value={tile.icon || '✨'}
+                      placeholder="✨"
+                      onCommit={(icon) => updateTile(idx, { icon })}
+                    />
+                  )}
                   <BentoEditable
                     tag="h3"
                     className="ng-db-heading"
@@ -377,6 +494,28 @@ const BentoDirectEditor: React.FC<{
                     placeholder="Write directly on this card or drop an image..."
                     onCommit={(text) => updateTile(idx, { text })}
                   />
+                </div>
+              )}
+
+              {/* Drag-to-resize handles: Right edge (width), Bottom edge (height), Corner (both) */}
+              <div
+                className="ng-bento-resize-e"
+                title="Drag to resize width"
+                onPointerDown={(e) => startResize(e, idx, 'x')}
+              />
+              <div
+                className="ng-bento-resize-s"
+                title="Drag to resize height"
+                onPointerDown={(e) => startResize(e, idx, 'y')}
+              />
+              <div
+                className="ng-bento-resize-se"
+                title="Drag to resize card"
+                onPointerDown={(e) => startResize(e, idx, 'xy')}
+              />
+              {isResizing && (
+                <div className="ng-bento-size-badge">
+                  {colSpan} × {rowSpan}
                 </div>
               )}
             </article>
@@ -408,25 +547,30 @@ const BentoDirectEditor: React.FC<{
 };
 
 function renderBentoToHtml(d: BentoBlockData): string {
-  const preset = d.preset || 'hero-left';
   const tiles = Array.isArray(d.tiles) && d.tiles.length ? d.tiles : DEFAULT_BENTO.tiles;
   const inner = tiles
     .map((t) => {
       const accentCls = t.accent && t.accent !== 'neutral' ? ` accent-${escHtml(t.accent)}` : '';
-      const styleAttr =
-        t.customColor && t.kind !== 'image'
-          ? ` style="background:color-mix(in srgb, ${escHtml(t.customColor)} 16%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${escHtml(t.customColor)} 45%, var(--ng-border, #e4e4e7));"`
-          : '';
+      const spanParts: string[] = [];
+      if (t.colSpan && t.colSpan > 1) spanParts.push(`grid-column:span ${Math.min(4, Math.max(1, t.colSpan))};`);
+      if (t.rowSpan && t.rowSpan > 1) spanParts.push(`grid-row:span ${Math.min(3, Math.max(1, t.rowSpan))};`);
+      if (t.customColor && t.kind !== 'image') {
+        spanParts.push(
+          `background:color-mix(in srgb, ${escHtml(t.customColor)} 16%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${escHtml(t.customColor)} 45%, var(--ng-border, #e4e4e7));`
+        );
+      }
+      const styleAttr = spanParts.length ? ` style="${spanParts.join('')}"` : '';
       if (t.kind === 'image' && t.url) {
-        return `<article class="editor-bento-tile is-image${accentCls}"><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" />${t.title ? `<div class="editor-bento-caption">${escHtml(t.title)}</div>` : ''}</article>`;
+        return `<article class="editor-bento-tile is-image${accentCls}"${styleAttr}><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" />${t.title ? `<div class="editor-bento-caption">${escHtml(t.title)}</div>` : ''}</article>`;
       }
+      const iconHtml = t.showIcon && t.icon ? `<div class="ng-db-tile-icon">${escHtml(t.icon)}</div>` : '';
       if (t.kind === 'image-text' && t.url) {
-        return `<article class="editor-bento-tile is-image-text${accentCls}"${styleAttr}><div class="ng-db-imgtext"><div class="ng-db-imgtext-media"><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" /></div><div class="ng-db-body">${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></div></article>`;
+        return `<article class="editor-bento-tile is-image-text${accentCls}"${styleAttr}><div class="ng-db-imgtext"><div class="ng-db-imgtext-media"><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" /></div><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></div></article>`;
       }
-      return `<article class="editor-bento-tile is-text${accentCls}"${styleAttr}><div class="ng-db-body">${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></article>`;
+      return `<article class="editor-bento-tile is-text${accentCls}"${styleAttr}><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></article>`;
     })
     .join('');
-  return `<div class="editor-bento preset-${escHtml(preset)}">${inner}</div>`;
+  return `<div class="editor-bento ng-bento-draggable-grid">${inner}</div>`;
 }
 
 let registered = false;

@@ -363,29 +363,118 @@ const DirectCountdownEditor: React.FC<{ data: Record<string, any>; onChange: (d:
   );
 };
 
-/* ── 7. Progress Bar ────────────────────────────────────────────── */
+/* ── 7. Progress Bar (Multiple bars, auto colors, no slider, optional labels) ── */
+const PROGRESS_AUTO_COLORS = ['#6366f1', '#10b981', '#f59e0b', '#ec4899', '#0ea5e9', '#8b5cf6', '#ef4444'];
+
+interface ProgressBarItem {
+  label?: string;
+  value: number;
+  color: string;
+}
+
 const DirectProgressBarEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
-  const val = typeof data.value === 'number' ? data.value : 68;
+  const bars: ProgressBarItem[] =
+    Array.isArray(data.bars) && data.bars.length
+      ? data.bars
+      : [
+          {
+            label: typeof data.label === 'string' ? data.label : 'Milestone Progress',
+            value: typeof data.value === 'number' ? data.value : 68,
+            color: PROGRESS_AUTO_COLORS[0],
+          },
+        ];
+
+  const commit = (next: ProgressBarItem[]) =>
+    onChange({ ...data, bars: next, label: next[0]?.label || '', value: next[0]?.value ?? 0 });
+
+  const updateBar = (i: number, patch: Partial<ProgressBarItem>) =>
+    commit(bars.map((b, k) => (k === i ? { ...b, ...patch } : b)));
+
   return (
-    <div className="ng-dp-card">
-      <div className="ng-dp-topbar">
-        <InlineText tag="strong" value={data.label || 'Milestone Progress'} onCommit={(label) => onChange({ ...data, label })} />
-        <span className="ng-dp-badge">{val}%</span>
+    <div className="ng-dp-card ng-dp-progress-multi">
+      <div className="ng-dp-stack" style={{ gap: 12 }}>
+        {bars.map((b, i) => {
+          const pct = Math.max(0, Math.min(100, Number(b.value) || 0));
+          const color = b.color || PROGRESS_AUTO_COLORS[i % PROGRESS_AUTO_COLORS.length];
+          return (
+            <div key={i} className="ng-dp-progress-row">
+              <div className="ng-dp-topbar" style={{ marginBottom: 5 }}>
+                <InlineText
+                  tag="strong"
+                  value={b.label ?? ''}
+                  placeholder="Optional label..."
+                  onCommit={(label) => updateBar(i, { label })}
+                />
+                <div className="ng-dp-pills" style={{ gap: 6 }}>
+                  <input
+                    type="color"
+                    className="ng-db-color-input"
+                    title="Bar color"
+                    value={color}
+                    onClick={(e) => e.stopPropagation()}
+                    onInput={(e) => updateBar(i, { color: (e.target as HTMLInputElement).value })}
+                    onChange={(e) => updateBar(i, { color: e.target.value })}
+                  />
+                  <label className="ng-dp-pct-box">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      className="ng-dp-pct-input"
+                      value={pct}
+                      onChange={(e) =>
+                        updateBar(i, { value: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })
+                      }
+                    />
+                    <span>%</span>
+                  </label>
+                  {bars.length > 1 && (
+                    <button
+                      type="button"
+                      className="ng-dp-mini-x"
+                      title="Remove bar"
+                      onClick={() => commit(bars.filter((_, k) => k !== i))}
+                    >
+                      ×
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div
+                className="ng-dp-progress-track"
+                title="Click on the bar to set percentage"
+                onClick={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const nextPct = Math.round(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100);
+                  updateBar(i, { value: Math.max(0, Math.min(100, nextPct)) });
+                }}
+              >
+                <div className="ng-dp-progress-fill" style={{ width: `${pct}%`, background: color }} />
+              </div>
+            </div>
+          );
+        })}
       </div>
-      <div className="ng-dp-progress-track">
-        <div className="ng-dp-progress-fill" style={{ width: `${val}%` }} />
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        value={val}
-        onChange={(e) => onChange({ ...data, value: Number(e.target.value) })}
-        style={{ width: '100%', marginTop: 6 }}
-      />
+      <button
+        type="button"
+        className="ng-dp-pill is-dashed"
+        style={{ marginTop: 10 }}
+        onClick={() =>
+          commit([
+            ...bars,
+            {
+              label: `Track ${bars.length + 1}`,
+              value: 50,
+              color: PROGRESS_AUTO_COLORS[bars.length % PROGRESS_AUTO_COLORS.length],
+            },
+          ])
+        }
+      >
+        + Add Progress Bar
+      </button>
     </div>
   );
 };
@@ -484,16 +573,17 @@ const DirectPollEditor: React.FC<{ data: Record<string, any>; onChange: (d: any)
   );
 };
 
-/* ── 10. FAQ (Preview First, Click/Edit to edit) ────────────────── */
+/* ── 10. FAQ (Accordion-style UI with collapsible items) ────────── */
 const DEFAULT_FAQ = [
-  { question: 'How does direct editing work?', answer: 'Preview your FAQ cleanly, then click Edit to update questions or answers.' },
-  { question: 'Can I add more items?', answer: 'Yes—click Edit and use the + Add FAQ button below.' },
+  { question: 'How does direct editing work?', answer: 'Click any question to expand its answer, or click Edit to update questions and answers inline.' },
+  { question: 'Can I add more items?', answer: 'Yes — click Edit and use the + Add FAQ Item button below.' },
 ];
 
 const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
+  const [open, setOpen] = useState<number | null>(0);
   const [editing, setEditing] = useState(false);
   const items: Array<{ question: string; answer: string }> =
     Array.isArray(data.items) && data.items.length ? data.items : DEFAULT_FAQ;
@@ -511,13 +601,16 @@ const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) 
         </button>
       </div>
       {items.map((it, i) => (
-        <div key={i} className="ng-dp-card" onClick={() => !editing && setEditing(true)}>
-          <div className="ng-dp-topbar">
-            {editing ? (
-              <InlineText tag="strong" value={it.question} placeholder="Question..." onCommit={(question) => update(i, { question })} />
-            ) : (
-              <strong>{it.question}</strong>
-            )}
+        <div key={i} className="ng-dp-acc-item">
+          <div className="ng-dp-acc-head" onClick={() => setOpen(open === i ? null : i)}>
+            <span>{open === i ? '▾' : '▸'}</span>
+            <div style={{ flex: 1 }} onClick={(e) => editing && e.stopPropagation()}>
+              {editing ? (
+                <InlineText tag="strong" value={it.question} placeholder="Question..." onCommit={(question) => update(i, { question })} />
+              ) : (
+                <strong>{it.question || 'Untitled question'}</strong>
+              )}
+            </div>
             {editing && items.length > 1 && (
               <button
                 type="button"
@@ -531,13 +624,17 @@ const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) 
               </button>
             )}
           </div>
-          {editing ? (
-            <div className="ng-dp-faq-ans">
-              <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
-            </div>
-          ) : (
-            <div className="ng-dp-faq-ans">
-              <p className="ng-dp-preview-p ng-dp-muted">{it.answer}</p>
+          {open === i && (
+            <div className="ng-dp-acc-body">
+              {editing ? (
+                <div className="ng-dp-faq-ans">
+                  <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
+                </div>
+              ) : (
+                <div className="ng-dp-faq-ans">
+                  <p className="ng-dp-preview-p ng-dp-muted">{it.answer}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -546,7 +643,10 @@ const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) 
         <button
           type="button"
           className="ng-dp-add-row"
-          onClick={() => onChange({ ...data, items: [...items, { question: 'New Question?', answer: 'Answer...' }] })}
+          onClick={() => {
+            onChange({ ...data, items: [...items, { question: 'New Question?', answer: 'Answer...' }] });
+            setOpen(items.length);
+          }}
         >
           + Add FAQ
         </button>
@@ -713,11 +813,12 @@ const DirectDragMatchEditor: React.FC<{ data: Record<string, any>; onChange: (d:
   );
 };
 
-/* ── 17. Kanban Board (Preview First, Click/Edit to edit) ───────── */
+/* ── 17. Kanban Board (With Column Colors) ──────────────────────── */
+const KANBAN_DEFAULT_COLORS = ['#3b82f6', '#f59e0b', '#10b981', '#8b5cf6', '#ec4899'];
 const DEFAULT_KANBAN_COLS = [
-  { title: 'To Do', cards: ['Design spec', 'Review feedback'] },
-  { title: 'In Progress', cards: ['Direct editors'] },
-  { title: 'Done', cards: ['Bento & Masonry'] },
+  { title: 'To Do', color: '#3b82f6', cards: ['Design spec', 'Review feedback'] },
+  { title: 'In Progress', color: '#f59e0b', cards: ['Direct editors'] },
+  { title: 'Done', color: '#10b981', cards: ['Bento & Masonry'] },
 ];
 
 const DirectKanbanEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
@@ -725,9 +826,9 @@ const DirectKanbanEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
   onChange,
 }) => {
   const [editing, setEditing] = useState(false);
-  const columns: Array<{ title: string; cards: string[] }> =
+  const columns: Array<{ title: string; color?: string; cards: string[] }> =
     Array.isArray(data.columns) && data.columns.length ? data.columns : DEFAULT_KANBAN_COLS;
-  const updateCol = (ci: number, patch: Partial<{ title: string; cards: string[] }>) =>
+  const updateCol = (ci: number, patch: Partial<{ title: string; color?: string; cards: string[] }>) =>
     onChange({ ...data, columns: columns.map((c, k) => (k === ci ? { ...c, ...patch } : c)) });
 
   return (
@@ -742,59 +843,251 @@ const DirectKanbanEditor: React.FC<{ data: Record<string, any>; onChange: (d: an
         </button>
       </div>
       <div className="ng-dp-grid-3" onClick={() => !editing && setEditing(true)}>
-        {columns.map((col, ci) => (
-          <div key={ci} className="ng-dp-kanban-col">
-            {editing ? (
-              <InlineText tag="strong" value={col.title} onCommit={(title) => updateCol(ci, { title })} />
-            ) : (
-              <strong>{col.title}</strong>
-            )}
-            <div className="ng-dp-stack" style={{ marginTop: 8 }}>
-              {(col.cards || []).map((card, ki) => (
-                <div key={ki} className="ng-dp-tile ng-dp-list-row">
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    {editing ? (
-                      <input
-                        type="text"
-                        className="ng-dp-ft-input"
-                        style={{ width: '100%', fontFamily: 'inherit' }}
-                        value={card}
-                        placeholder="Task title..."
-                        onChange={(e) => updateCol(ci, { cards: col.cards.map((x, j) => (j === ki ? e.target.value : x)) })}
-                      />
-                    ) : (
-                      <span className="ng-dp-kanban-text">{card}</span>
+        {columns.map((col, ci) => {
+          const colColor = col.color || KANBAN_DEFAULT_COLORS[ci % KANBAN_DEFAULT_COLORS.length];
+          return (
+            <div
+              key={ci}
+              className="ng-dp-kanban-col ng-dp-kanban-colored"
+              style={{
+                borderTop: `3px solid ${colColor}`,
+                background: `color-mix(in srgb, ${colColor} 7%, var(--ng-card, #ffffff))`,
+              }}
+            >
+              <div className="ng-dp-topbar" style={{ marginBottom: 4 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 1, minWidth: 0 }}>
+                  <span className="ng-kanban-dot" style={{ background: colColor }} />
+                  {editing ? (
+                    <InlineText tag="strong" value={col.title} onCommit={(title) => updateCol(ci, { title })} />
+                  ) : (
+                    <strong>{col.title}</strong>
+                  )}
+                </div>
+                {editing && (
+                  <input
+                    type="color"
+                    className="ng-db-color-input"
+                    title="Column color"
+                    value={colColor}
+                    onClick={(e) => e.stopPropagation()}
+                    onInput={(e) => updateCol(ci, { color: (e.target as HTMLInputElement).value })}
+                    onChange={(e) => updateCol(ci, { color: e.target.value })}
+                  />
+                )}
+              </div>
+              <div className="ng-dp-stack" style={{ marginTop: 6 }}>
+                {(col.cards || []).map((card, ki) => (
+                  <div key={ki} className="ng-dp-tile ng-dp-list-row">
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      {editing ? (
+                        <input
+                          type="text"
+                          className="ng-dp-ft-input"
+                          style={{ width: '100%', fontFamily: 'inherit' }}
+                          value={card}
+                          placeholder="Task title..."
+                          onChange={(e) => updateCol(ci, { cards: col.cards.map((x, j) => (j === ki ? e.target.value : x)) })}
+                        />
+                      ) : (
+                        <span className="ng-dp-kanban-text">{card}</span>
+                      )}
+                    </div>
+                    {editing && (
+                      <button
+                        type="button"
+                        className="ng-dp-mini-x"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          updateCol(ci, { cards: col.cards.filter((_, j) => j !== ki) });
+                        }}
+                      >
+                        ×
+                      </button>
                     )}
                   </div>
-                  {editing && (
+                ))}
+                {editing && (
+                  <button
+                    type="button"
+                    className="ng-dp-pill is-dashed"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      updateCol(ci, { cards: [...(col.cards || []), 'New task'] });
+                    }}
+                  >
+                    + Card
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
+/* ── 17b. Customizable Tracker Board (Magic UI Vibes + Fixed Color Picker) ── */
+interface TrackerCol {
+  title: string;
+  color: string;
+  items: Array<{ text: string; done?: boolean }>;
+}
+
+const DEFAULT_TRACKER: { title: string; columns: TrackerCol[] } = {
+  title: 'Project / Syllabus Tracker',
+  columns: [
+    { title: 'Module 1', color: '#6366f1', items: [{ text: 'Core fundamentals', done: true }, { text: 'Practice exercises', done: false }] },
+    { title: 'Module 2', color: '#0ea5e9', items: [{ text: 'Deep dive & architecture', done: false }] },
+    { title: 'Completed', color: '#10b981', items: [{ text: 'Kickoff & setup', done: true }] },
+  ],
+};
+
+const DirectTrackerEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
+  data,
+  onChange,
+}) => {
+  const title = data.title ?? DEFAULT_TRACKER.title;
+  const columns: TrackerCol[] =
+    Array.isArray(data.columns) && data.columns.length ? data.columns : DEFAULT_TRACKER.columns;
+
+  const commit = (nextCols: TrackerCol[], nextTitle = title) =>
+    onChange({ ...data, title: nextTitle, columns: nextCols });
+
+  const updateCol = (ci: number, patch: Partial<TrackerCol>) =>
+    commit(columns.map((c, k) => (k === ci ? { ...c, ...patch } : c)));
+
+  return (
+    <div className="ng-dp-tracker-wrap ng-tracker-magic">
+      <div className="ng-dp-topbar" style={{ marginBottom: 12 }}>
+        <InlineText
+          tag="strong"
+          className="ng-tracker-heading"
+          value={title}
+          placeholder="Tracker title (e.g. Syllabus Tracker)..."
+          onCommit={(t) => commit(columns, t)}
+        />
+        <button
+          type="button"
+          className="ng-dp-pill is-dashed"
+          onClick={() =>
+            commit([
+              ...columns,
+              {
+                title: `Column ${columns.length + 1}`,
+                color: KANBAN_DEFAULT_COLORS[columns.length % KANBAN_DEFAULT_COLORS.length],
+                items: [{ text: 'New item', done: false }],
+              },
+            ])
+          }
+        >
+          + Add Column
+        </button>
+      </div>
+      <div
+        className="ng-dp-tracker-grid"
+        style={{ gridTemplateColumns: `repeat(${Math.min(4, Math.max(1, columns.length))}, minmax(0, 1fr))` }}
+      >
+        {columns.map((col, ci) => {
+          const colColor = col.color || KANBAN_DEFAULT_COLORS[ci % KANBAN_DEFAULT_COLORS.length];
+          const doneCount = (col.items || []).filter((x) => x.done).length;
+          const totalCount = (col.items || []).length;
+          return (
+            <div
+              key={ci}
+              className="ng-tracker-col-magic"
+              style={
+                {
+                  '--trk-c': colColor,
+                } as React.CSSProperties
+              }
+            >
+              <div className="ng-tracker-col-head">
+                <div style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0 }}>
+                  <span className="ng-kanban-dot" style={{ background: colColor }} />
+                  <InlineText
+                    tag="strong"
+                    value={col.title}
+                    placeholder="Column name..."
+                    onCommit={(nextName) => updateCol(ci, { title: nextName })}
+                  />
+                  <span className="ng-tracker-count-pill">
+                    {doneCount}/{totalCount}
+                  </span>
+                </div>
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <label className="ng-color-dot-picker" style={{ background: colColor }} title="Pick column color">
+                    <input
+                      type="color"
+                      value={colColor}
+                      onMouseDown={(e) => e.stopPropagation()}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      onChange={(e) => updateCol(ci, { color: e.target.value })}
+                    />
+                  </label>
+                  {columns.length > 1 && (
                     <button
                       type="button"
                       className="ng-dp-mini-x"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        updateCol(ci, { cards: col.cards.filter((_, j) => j !== ki) });
-                      }}
+                      title="Delete column"
+                      onClick={() => commit(columns.filter((_, k) => k !== ci))}
                     >
                       ×
                     </button>
                   )}
                 </div>
-              ))}
-              {editing && (
+              </div>
+              <div className="ng-dp-stack" style={{ gap: 7 }}>
+                {(col.items || []).map((item, ii) => (
+                  <div key={ii} className={`ng-tracker-card-magic${item.done ? ' is-done' : ''}`}>
+                    <input
+                      type="checkbox"
+                      className="ng-tracker-check"
+                      checked={Boolean(item.done)}
+                      onChange={() =>
+                        updateCol(ci, {
+                          items: col.items.map((x, j) => (j === ii ? { ...x, done: !x.done } : x)),
+                        })
+                      }
+                    />
+                    <div className="ng-tracker-item-text">
+                      <InlineText
+                        tag="span"
+                        value={item.text}
+                        placeholder="Item..."
+                        onCommit={(txt) =>
+                          updateCol(ci, {
+                            items: col.items.map((x, j) => (j === ii ? { ...x, text: txt } : x)),
+                          })
+                        }
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      className="ng-dp-mini-x"
+                      onClick={() => updateCol(ci, { items: col.items.filter((_, j) => j !== ii) })}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
                 <button
                   type="button"
                   className="ng-dp-pill is-dashed"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    updateCol(ci, { cards: [...(col.cards || []), 'New task'] });
-                  }}
+                  onClick={() => updateCol(ci, { items: [...(col.items || []), { text: 'New item', done: false }] })}
                 >
-                  + Card
+                  + Add Item
                 </button>
-              )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -1177,24 +1470,54 @@ const DirectEventInviteEditor: React.FC<{ data: Record<string, any>; onChange: (
   </div>
 );
 
-/* ── 22. Focus Timer ────────────────────────────────────────────── */
+/* ── 22. Focus Timer (With Color Picker) ────────────────────────── */
 const DirectTimerEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const minutes = Number(data.minutes ?? 25);
+  const color = data.color || '#6366f1';
   return (
-    <div className="ng-dp-card ng-dp-topbar">
+    <div
+      className="ng-dp-card ng-dp-topbar ng-dp-timer-colored"
+      style={{
+        background: `color-mix(in srgb, ${color} 12%, var(--ng-card, #ffffff))`,
+        borderColor: `color-mix(in srgb, ${color} 36%, var(--ng-border, #e4e4e7))`,
+      }}
+    >
       <div>
         <InlineText tag="strong" value={data.label || 'Deep Work Session'} onCommit={(label) => onChange({ ...data, label })} />
-        <div className="ng-dp-stat-val">{String(minutes).padStart(2, '0')}:00</div>
+        <div className="ng-dp-stat-val" style={{ color }}>{String(minutes).padStart(2, '0')}:00</div>
       </div>
       <div className="ng-dp-pills">
         {[15, 25, 45, 60].map((m) => (
-          <button key={m} type="button" className={`ng-dp-pill ${minutes === m ? 'is-active' : ''}`} onClick={() => onChange({ ...data, minutes: m })}>
+          <button
+            key={m}
+            type="button"
+            className={`ng-dp-pill ${minutes === m ? 'is-active' : ''}`}
+            style={minutes === m ? { background: color, borderColor: color, color: '#ffffff' } : undefined}
+            onClick={() => onChange({ ...data, minutes: m })}
+          >
             {m}m
           </button>
         ))}
+        <label
+          className="ng-color-dot-picker"
+          style={{ background: color }}
+          title="Pick timer accent color"
+          onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <input
+            type="color"
+            value={color}
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => onChange({ ...data, color: e.target.value })}
+          />
+        </label>
       </div>
     </div>
   );
@@ -1329,15 +1652,75 @@ export function registerDirectInteractiveBlocks(): void {
 
   // Keep form-heavy blocks (form, poll, stats, quiz, countdown, pricingTable, comparisonMatrix, timer, etc.)
   // on their built-in structured editors; only register visual/direct-preview blocks here with distinct icons.
-  const list: Array<{ type: string; label: string; icon: string; defaultData?: Record<string, any>; Editor: React.FC<any> }> = [
+  const list: Array<{ type: string; label: string; icon: string; defaultData?: Record<string, any>; Editor: React.FC<any>; toHtml?: (d: Record<string, any>) => string }> = [
     { type: 'newsletterCta', label: 'Newsletter CTA', icon: svg('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'), Editor: DirectNewsletterEditor },
     { type: 'button', label: 'Button', icon: svg('<rect x="3" y="7" width="18" height="10" rx="5"/><line x1="9" y1="12" x2="15" y2="12"/>'), Editor: DirectButtonEditor },
-    { type: 'progressBar', label: 'Progress Bar', icon: svg('<rect x="2" y="9" width="20" height="6" rx="3"/><rect x="2" y="9" width="12" height="6" rx="3" fill="currentColor"/>'), Editor: DirectProgressBarEditor },
+    {
+      type: 'progressBar',
+      label: 'Progress Bar',
+      icon: svg('<rect x="2" y="9" width="20" height="6" rx="3"/><rect x="2" y="9" width="12" height="6" rx="3" fill="currentColor"/>'),
+      Editor: DirectProgressBarEditor,
+      toHtml: (d: Record<string, any>) => {
+        const bars: ProgressBarItem[] = Array.isArray(d.bars) && d.bars.length
+          ? d.bars
+          : [{ label: d.label || 'Progress', value: Number(d.value ?? 68), color: PROGRESS_AUTO_COLORS[0] }];
+        const rows = bars
+          .map((b, i) => {
+            const pct = Math.max(0, Math.min(100, Number(b.value) || 0));
+            const color = String(b.color || PROGRESS_AUTO_COLORS[i % PROGRESS_AUTO_COLORS.length]).replace(/"/g, '');
+            const lbl = String(b.label || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+            return `<div class="ng-dp-progress-row"><div class="ng-dp-topbar" style="margin-bottom:5px">${lbl ? `<strong>${lbl}</strong>` : '<span></span>'}<span class="ng-dp-badge">${pct}%</span></div><div class="ng-dp-progress-track"><div class="ng-dp-progress-fill" style="width:${pct}%;background:${color};"></div></div></div>`;
+          })
+          .join('');
+        return `<div class="ng-dp-card ng-dp-progress-multi"><div class="ng-dp-stack" style="gap:12px">${rows}</div></div>`;
+      },
+    },
     { type: 'starRating', label: 'Star Rating', icon: svg('<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>'), Editor: DirectStarRatingEditor },
     { type: 'faq', label: 'FAQ', icon: svg('<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/>'), defaultData: { items: DEFAULT_FAQ }, Editor: DirectFaqEditor },
     { type: 'flashcards', label: 'Flashcards', icon: svg('<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M8 2h8"/>'), Editor: DirectFlashcardsEditor },
     { type: 'flashcardProgress', label: 'SRS Flashcards', icon: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 2h10"/><path d="M9 12h6"/>'), defaultData: DEFAULT_SRS_DECK, Editor: DirectSrsFlashcardsEditor },
     { type: 'kanban', label: 'Kanban Board', icon: svg('<rect x="3" y="3" width="5" height="14" rx="1"/><rect x="10" y="3" width="5" height="9" rx="1"/><rect x="17" y="3" width="4" height="18" rx="1"/>'), defaultData: { columns: DEFAULT_KANBAN_COLS }, Editor: DirectKanbanEditor },
+    {
+      type: 'tracker',
+      label: 'Custom Tracker',
+      icon: svg('<rect x="2" y="3" width="20" height="18" rx="2"/><line x1="8" y1="3" x2="8" y2="21"/><line x1="15" y1="3" x2="15" y2="21"/>'),
+      defaultData: DEFAULT_TRACKER,
+      Editor: DirectTrackerEditor,
+      toHtml: (d: Record<string, any>) => {
+        const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const cols: TrackerCol[] = Array.isArray(d.columns) && d.columns.length ? d.columns : DEFAULT_TRACKER.columns;
+        const inner = cols
+          .map((c, ci) => {
+            const colColor = esc(c.color || KANBAN_DEFAULT_COLORS[ci % KANBAN_DEFAULT_COLORS.length]);
+            const doneCount = (c.items || []).filter((x) => x.done).length;
+            const totalCount = (c.items || []).length;
+            const itemsHtml = (c.items || [])
+              .map(
+                (it) =>
+                  `<div class="ng-tracker-card-magic${it.done ? ' is-done' : ''}"><span class="ng-tracker-check-glyph">${
+                    it.done ? '✓' : ''
+                  }</span><span class="ng-tracker-item-text">${esc(it.text || '')}</span></div>`
+              )
+              .join('');
+            return `<div class="ng-tracker-col-magic" style="--trk-c:${colColor};"><div class="ng-tracker-col-head"><div style="display:flex;align-items:center;gap:7px"><span class="ng-kanban-dot" style="background:${colColor}"></span><strong>${esc(c.title || '')}</strong><span class="ng-tracker-count-pill">${doneCount}/${totalCount}</span></div></div><div class="ng-dp-stack" style="gap:7px">${itemsHtml}</div></div>`;
+          })
+          .join('');
+        return `<div class="ng-dp-tracker-wrap ng-tracker-magic"><h4 class="ng-tracker-heading" style="margin:0 0 12px">${esc(String(d.title || DEFAULT_TRACKER.title))}</h4><div class="ng-dp-tracker-grid" style="grid-template-columns:repeat(${Math.min(4, Math.max(1, cols.length))},minmax(0,1fr));">${inner}</div></div>`;
+      },
+    },
+    {
+      type: 'timer',
+      label: 'Focus Timer',
+      icon: svg('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>'),
+      defaultData: { label: 'Deep Work Session', minutes: 25, color: '#6366f1' },
+      Editor: DirectTimerEditor,
+      toHtml: (d: Record<string, any>) => {
+        const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const mins = Math.max(1, Number(d.minutes ?? 25));
+        const color = esc(String(d.color || '#6366f1'));
+        return `<div class="editor-timer ng-dp-card ng-dp-timer-colored ng-dp-timer-rendered" data-minutes="${mins}" style="background:color-mix(in srgb, ${color} 12%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${color} 36%, var(--ng-border, #e4e4e7));"><div class="ng-dp-topbar"><div><strong style="display:block;font-size:14.5px;margin-bottom:2px;">${esc(String(d.label || 'Deep Work Session'))}</strong><div class="ng-dp-stat-val editor-timer-display" style="color:${color};">${String(mins).padStart(2, '0')}:00</div></div><div class="editor-timer-controls ng-dp-pills"><button type="button" class="ng-dp-pill is-active" data-timer-start style="background:${color};border-color:${color};color:#ffffff;padding:6px 16px;">Start</button><button type="button" class="ng-dp-pill" data-timer-reset style="padding:6px 14px;">Reset</button></div></div><div class="editor-timer-bar" style="margin-top:12px;"><div class="editor-timer-fill" style="background:${color};"></div></div></div>`;
+      },
+    },
     { type: 'eisenhower', label: 'Eisenhower Matrix', icon: svg('<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>'), Editor: DirectEisenhowerEditor },
     { type: 'roadmap', label: 'Roadmap', icon: svg('<path d="M3 17h6l3-10h9"/><circle cx="18" cy="7" r="2"/>'), defaultData: DEFAULT_ROADMAP, Editor: DirectRoadmapEditor },
     { type: 'decisionTree', label: 'Decision Wizard', icon: svg('<circle cx="12" cy="5" r="2"/><path d="M12 7v4m0 0-5 4m5-4 5 4"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'), defaultData: DEFAULT_DECISION_TREE, Editor: DirectDecisionTreeEditor },
@@ -1346,6 +1729,6 @@ export function registerDirectInteractiveBlocks(): void {
   ];
 
   list.forEach((def) => {
-    registerBlock({ type: def.type, label: def.label, icon: def.icon, defaultData: def.defaultData || {}, Editor: def.Editor });
+    registerBlock({ type: def.type, label: def.label, icon: def.icon, defaultData: def.defaultData || {}, Editor: def.Editor, toHtml: def.toHtml });
   });
 }

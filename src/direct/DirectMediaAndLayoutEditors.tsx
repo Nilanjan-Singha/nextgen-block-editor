@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { registerBlock } from '../utils/pluginRegistry';
 import { MediaUrlDialog, readFileAsDataUrl } from './DirectMediaEditors';
+import { EMOJI_PRESETS } from '../blocks/richBlocks';
+import { REACT_ICON_LIBRARY, findIconEntry, iconEntryToSvgString } from '../utils/iconLibrary';
 
 type DropHost = HTMLElement & { __ngMediaDrop?: (f?: File, u?: string) => void };
 
@@ -59,44 +61,176 @@ const InlineText: React.FC<{
   );
 };
 
-/* ── 1. Page Cover ──────────────────────────────────────────────── */
+/* ── 1. Page Cover (Banner + Clickable Icon/Emoji Modal + Title + Subtitle) ── */
 const DirectCoverEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const [dlg, setDlg] = useState(false);
-  const coverUrl = data.coverUrl || 'https://placehold.co/960x260/18181b/f4f4f5?text=Click+or+Drop+Cover+Banner';
+  const [iconModal, setIconModal] = useState(false);
+  const [iconTab, setIconTab] = useState<'emoji' | 'icons'>('emoji');
+  const [iconQuery, setIconQuery] = useState('');
+  const coverUrl = data.coverUrl || '';
+  const showIcon = data.showIcon !== false;
+  const icon = data.icon ?? '✨';
+  const iconId: string = data.iconId || '';
+  const title = data.title ?? 'Page Title';
+  const subtitle = data.subtitle ?? 'Add a short subtitle or summary for this page...';
+
+  const matchedIconEntry = iconId ? findIconEntry(iconId) : undefined;
+  const MatchedIconComp = matchedIconEntry?.Icon;
+  const q = iconQuery.trim().toLowerCase();
+
   return (
     <div
       className="ng-dp-cover ng-direct-media-drop"
       ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, coverUrl: u }))}
     >
-      <div className="ng-dp-cover-img-wrap" onClick={() => setDlg(true)} title="Click or drop cover image">
-        <img src={coverUrl} alt="Page cover" />
+      <div
+        className={`ng-dp-cover-img-wrap${coverUrl ? '' : ' ng-dp-cover-blank'}`}
+        onClick={() => setDlg(true)}
+        title="Click or drop cover image"
+      >
+        {coverUrl ? (
+          <img src={coverUrl} alt="Page cover" />
+        ) : (
+          <div className="ng-dp-cover-blank-inner">Click or Drop Cover Banner</div>
+        )}
         <span className="ng-direct-media-hint">Click to set cover · Drop image</span>
+        <button
+          type="button"
+          className="ng-dp-pill ng-dp-cover-icon-toggle"
+          onClick={(e) => {
+            e.stopPropagation();
+            onChange({ ...data, showIcon: !showIcon, icon: icon || '✨' });
+          }}
+        >
+          {showIcon ? 'Hide icon' : '+ Add icon'}
+        </button>
       </div>
       <div className="ng-dp-cover-meta">
-        <InlineText
-          tag="span"
-          className="ng-dp-cover-icon"
-          value={data.icon || '✨'}
-          placeholder="✨"
-          onCommit={(icon) => onChange({ ...data, icon })}
-        />
-        <InlineText
-          tag="h3"
-          className="ng-dp-cover-title"
-          value={data.title || 'Page Title'}
-          placeholder="Page title..."
-          onCommit={(title) => onChange({ ...data, title })}
-        />
+        {showIcon && (
+          <button
+            type="button"
+            className="ng-dp-cover-icon ng-dp-cover-icon-btn"
+            title="Click to choose icon or emoji"
+            onClick={(e) => {
+              e.stopPropagation();
+              setIconModal(true);
+            }}
+          >
+            {MatchedIconComp ? <MatchedIconComp size={28} /> : icon || '✨'}
+          </button>
+        )}
+        <div className="ng-dp-cover-headings">
+          <InlineText
+            tag="h3"
+            className="ng-dp-cover-title"
+            value={title}
+            placeholder="Page title..."
+            onCommit={(nextTitle) => onChange({ ...data, title: nextTitle })}
+          />
+          <InlineText
+            tag="p"
+            className="ng-dp-cover-subtitle"
+            value={subtitle}
+            placeholder="Add subtitle..."
+            onCommit={(nextSub) => onChange({ ...data, subtitle: nextSub })}
+          />
+        </div>
       </div>
+
+      {iconModal && (
+        <div
+          className="ng-media-dialog-backdrop"
+          onMouseDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.target === e.currentTarget) setIconModal(false);
+          }}
+        >
+          <div className="ng-media-dialog ng-icon-chooser-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="ng-media-dialog-head">
+              <strong>Choose Cover Icon or Emoji</strong>
+              <button type="button" className="ng-db-icon-btn" onClick={() => setIconModal(false)}>
+                ×
+              </button>
+            </div>
+            <div className="ng-dp-pills" style={{ marginBottom: 8 }}>
+              <button
+                type="button"
+                className={`ng-dp-pill ${iconTab === 'emoji' ? 'is-active' : ''}`}
+                onClick={() => setIconTab('emoji')}
+              >
+                Emojis
+              </button>
+              <button
+                type="button"
+                className={`ng-dp-pill ${iconTab === 'icons' ? 'is-active' : ''}`}
+                onClick={() => setIconTab('icons')}
+              >
+                Icons
+              </button>
+            </div>
+            <input
+              type="search"
+              autoFocus
+              className="cdx-input"
+              placeholder={iconTab === 'emoji' ? 'Search emoji...' : 'Search react-icons...'}
+              value={iconQuery}
+              onChange={(e) => setIconQuery(e.target.value)}
+              style={{ marginBottom: 8 }}
+            />
+            {iconTab === 'emoji' ? (
+              <div className="editor-emoji-grid" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                {EMOJI_PRESETS.filter((p) => !q || p.name.includes(q) || p.em.includes(q)).map((p) => (
+                  <button
+                    key={p.em}
+                    type="button"
+                    className="editor-emoji-btn"
+                    title={p.name}
+                    onClick={() => {
+                      onChange({ ...data, icon: p.em, iconId: '', showIcon: true });
+                      setIconModal(false);
+                    }}
+                  >
+                    {p.em}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="ng-icons-library-grid" style={{ maxHeight: 220, overflowY: 'auto' }}>
+                {REACT_ICON_LIBRARY.filter(
+                  (it) => !q || it.id.includes(q) || it.label.toLowerCase().includes(q) || it.tags.some((t) => t.includes(q))
+                ).map((entry) => {
+                  const Ic = entry.Icon;
+                  return (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      className="ng-icons-library-item"
+                      onClick={() => {
+                        onChange({ ...data, iconId: entry.id, icon: '', showIcon: true });
+                        setIconModal(false);
+                      }}
+                    >
+                      <Ic size={20} />
+                      <span>{entry.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {dlg && (
         <MediaUrlDialog
           title="Set Cover Image URL or Upload"
           placeholder="https://..."
-          initialUrl={data.coverUrl || ''}
-          onSave={(coverUrl) => onChange({ ...data, coverUrl })}
+          initialUrl={coverUrl}
+          onSave={(nextUrl) => onChange({ ...data, coverUrl: nextUrl })}
           onClose={() => setDlg(false)}
         />
       )}
@@ -666,14 +800,19 @@ const DirectBookmarkEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
   );
 };
 
-/* ── 11. Social Post (Twitter/X-style Card matching reference) ──── */
+/* ── 11. Social Post (X, LinkedIn, Instagram cards with image preview & toHtml) ── */
 const DEFAULT_SOCIAL = {
   platform: 'x',
   author: 'Dillion',
   handle: '@dillionverma',
+  headline: 'Product Designer & Engineer',
+  timestamp: '1min',
   avatarUrl: 'https://placehold.co/96x96/18181b/f4f4f5?text=D',
   text: 'Companies spend $30,000+ and several weeks to build beautiful landing pages like @linear and @reflectnotes ✨ I built @reactjs + @tailwindcss components for you to do the same in hours. #buildinpublic',
   mediaUrl: 'https://placehold.co/800x420/09090b/f4f4f5?text=Click+or+Drop+Post+Media',
+  likes: '277',
+  comments: '18',
+  reposts: '11',
 };
 
 function renderSocialRichText(text: string): React.ReactNode {
@@ -688,124 +827,342 @@ function renderSocialRichText(text: string): React.ReactNode {
   );
 }
 
+function escapeSocialHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function richSocialTextHtml(text: string): string {
+  return escapeSocialHtml(text)
+    .replace(/\n/g, '<br>')
+    .replace(/([@#][A-Za-z0-9_]+)/g, '<span class="ng-dp-social-token">$1</span>');
+}
+
+function renderSocialBlockHtml(d: Record<string, any>): string {
+  const platform = d.platform || 'x';
+  const author = escapeSocialHtml(String(d.author ?? DEFAULT_SOCIAL.author));
+  const handle = escapeSocialHtml(String(d.handle ?? DEFAULT_SOCIAL.handle));
+  const headline = escapeSocialHtml(String(d.headline ?? DEFAULT_SOCIAL.headline));
+  const timestamp = escapeSocialHtml(String(d.timestamp ?? (platform === 'instagram' ? '5 DAYS AGO' : '1min')));
+  const avatarUrl = String(d.avatarUrl ?? '');
+  const mediaUrl = String(d.mediaUrl ?? '');
+  const text = String(d.text ?? DEFAULT_SOCIAL.text);
+  const likes = escapeSocialHtml(String(d.likes ?? (platform === 'instagram' ? '9,311' : '277')));
+  const comments = escapeSocialHtml(String(d.comments ?? (platform === 'instagram' ? '987' : '18')));
+  const reposts = escapeSocialHtml(String(d.reposts ?? '11'));
+
+  const avatarHtml = avatarUrl
+    ? `<img src="${escapeSocialHtml(avatarUrl)}" alt="${author}" />`
+    : `<span>${author.slice(0, 1).toUpperCase()}</span>`;
+
+  if (platform === 'linkedin') {
+    return (
+      `<div class="ng-dp-social-card ng-dp-social-linkedin">` +
+      `<div class="ng-li-head">` +
+      `<div class="ng-dp-social-avatar ng-li-avatar">${avatarHtml}</div>` +
+      `<div class="ng-li-meta"><div class="ng-li-name-row"><strong>${author}</strong><span class="ng-dp-muted">· 3rd+</span></div><div class="ng-li-sub">${headline}</div><div class="ng-li-time">${timestamp} · 🌐</div></div>` +
+      `<div class="ng-li-follow">+ Follow</div>` +
+      `</div>` +
+      `<div class="ng-dp-social-body"><p class="ng-dp-social-copy">${richSocialTextHtml(text)}</p></div>` +
+      (mediaUrl ? `<div class="ng-dp-social-media ng-li-media"><img src="${escapeSocialHtml(mediaUrl)}" alt="LinkedIn post media" /></div>` : '') +
+      `<div class="ng-li-stats"><span>👍💡❤️ ${likes}</span><span>${comments} comments · ${reposts} reposts</span></div>` +
+      `<div class="ng-li-actions"><span>👍 Like</span><span>💬 Comment</span><span>🔁 Repost</span><span>➤ Send</span></div>` +
+      `</div>`
+    );
+  }
+
+  if (platform === 'instagram') {
+    return (
+      `<div class="ng-dp-social-card ng-dp-social-ig">` +
+      `<div class="ng-ig-head"><div class="ng-dp-social-avatar ng-ig-avatar">${avatarHtml}</div><strong>${author}</strong><span class="ng-ig-more">•••</span></div>` +
+      (mediaUrl ? `<div class="ng-ig-media"><img src="${escapeSocialHtml(mediaUrl)}" alt="Instagram post media" /></div>` : '') +
+      `<div class="ng-ig-actions"><div class="ng-ig-left"><span>❤️</span><span>💬</span><span>➤</span></div><div class="ng-ig-dots"><i></i><i class="is-on"></i><i></i></div><span>🔖</span></div>` +
+      `<div class="ng-ig-body"><div class="ng-ig-likes">${likes} likes</div><p class="ng-ig-cap"><strong>${author}</strong> ${richSocialTextHtml(text)}</p><div class="ng-ig-comments">View all ${comments} comments</div><div class="ng-ig-time">${timestamp}</div></div>` +
+      `</div>`
+    );
+  }
+
+  return (
+    `<div class="ng-dp-social-card">` +
+    `<div class="ng-dp-social-top"><div class="ng-dp-social-avatar">${avatarHtml}</div><div class="ng-dp-social-identity"><div class="ng-dp-social-name-row"><strong>${author}</strong></div><small class="ng-dp-muted">${handle}</small></div></div>` +
+    `<div class="ng-dp-social-body"><p class="ng-dp-social-copy">${richSocialTextHtml(text)}</p></div>` +
+    (mediaUrl ? `<div class="ng-dp-social-media"><img src="${escapeSocialHtml(mediaUrl)}" alt="Post attachment" /></div>` : '') +
+    `</div>`
+  );
+}
+
 const DirectSocialEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const [editing, setEditing] = useState(false);
   const [dlg, setDlg] = useState<'avatarUrl' | 'mediaUrl' | null>(null);
+  const platform: 'x' | 'linkedin' | 'instagram' =
+    data.platform === 'linkedin' || data.platform === 'instagram' ? data.platform : 'x';
   const author = data.author ?? DEFAULT_SOCIAL.author;
   const handle = data.handle ?? DEFAULT_SOCIAL.handle;
+  const headline = data.headline ?? DEFAULT_SOCIAL.headline;
+  const timestamp = data.timestamp ?? (platform === 'instagram' ? '5 DAYS AGO' : '1min');
   const avatarUrl = data.avatarUrl ?? DEFAULT_SOCIAL.avatarUrl;
   const text = data.text ?? DEFAULT_SOCIAL.text;
   const mediaUrl = data.mediaUrl ?? DEFAULT_SOCIAL.mediaUrl;
+  const likes = data.likes ?? (platform === 'instagram' ? '9,311' : '277');
+  const comments = data.comments ?? (platform === 'instagram' ? '987' : '18');
+  const reposts = data.reposts ?? '11';
 
-  return (
-    <div className="ng-dp-social-card ng-dp-preview-toggle-host">
-      <div className="ng-dp-social-top">
-        <div
-          className="ng-dp-social-avatar ng-direct-media-drop"
-          onClick={() => setDlg('avatarUrl')}
-          title="Click or drop avatar image"
-          ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, avatarUrl: u }))}
+  const platformBar = (
+    <div className="ng-dp-social-switcher">
+      <div className="ng-dp-pills">
+        {([
+          { id: 'x', label: '𝕏 Post' },
+          { id: 'linkedin', label: 'LinkedIn' },
+          { id: 'instagram', label: 'Instagram' },
+        ] as const).map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            className={`ng-dp-pill ${platform === p.id ? 'is-active' : ''}`}
+            onClick={() => onChange({ ...data, platform: p.id })}
+          >
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="ng-dp-pills">
+        <button type="button" className="ng-dp-pill" onClick={() => setDlg('mediaUrl')}>
+          🖼 {mediaUrl ? 'Change Image' : 'Add Image'}
+        </button>
+        <button
+          type="button"
+          className={`ng-dp-edit-toggle ${editing ? 'is-editing' : ''}`}
+          onClick={() => setEditing((v) => !v)}
         >
-          {avatarUrl ? <img src={avatarUrl} alt={author} /> : <span>{(author || 'A')[0]?.toUpperCase()}</span>}
-        </div>
-        <div className="ng-dp-social-identity">
-          <div className="ng-dp-social-name-row">
+          {editing ? 'Done' : 'Edit'}
+        </button>
+      </div>
+    </div>
+  );
+
+  const mediaDialog = dlg && (
+    <MediaUrlDialog
+      title={dlg === 'avatarUrl' ? 'Set Avatar Image URL or Upload' : 'Set Post Image URL or Upload'}
+      placeholder="https://..."
+      initialUrl={dlg === 'avatarUrl' ? avatarUrl : mediaUrl}
+      onSave={(u) => onChange({ ...data, [dlg]: u })}
+      onClose={() => setDlg(null)}
+    />
+  );
+
+  if (platform === 'linkedin') {
+    return (
+      <div className="ng-dp-social-wrap">
+        {platformBar}
+        <div className="ng-dp-social-card ng-dp-social-linkedin">
+          <div className="ng-li-head">
+            <div
+              className="ng-dp-social-avatar ng-li-avatar ng-direct-media-drop"
+              onClick={() => setDlg('avatarUrl')}
+              title="Click or drop avatar"
+              ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, avatarUrl: u }))}
+            >
+              {avatarUrl ? <img src={avatarUrl} alt={author} /> : <span>{(author || 'A')[0]?.toUpperCase()}</span>}
+            </div>
+            <div className="ng-li-meta">
+              <div className="ng-li-name-row">
+                {editing ? (
+                  <InlineText tag="strong" value={author} placeholder="Name..." onCommit={(v) => onChange({ ...data, author: v })} />
+                ) : (
+                  <strong>{author}</strong>
+                )}
+                <span className="ng-dp-muted">· 3rd+</span>
+              </div>
+              {editing ? (
+                <InlineText tag="small" className="ng-li-sub" value={headline} placeholder="Headline..." onCommit={(v) => onChange({ ...data, headline: v })} />
+              ) : (
+                <div className="ng-li-sub">{headline}</div>
+              )}
+              <div className="ng-li-time">{timestamp} · 🌐</div>
+            </div>
+            <div className="ng-li-head-right">
+              <span className="ng-li-follow">+ Follow</span>
+              <span className="ng-dp-muted">•••</span>
+            </div>
+          </div>
+
+          <div className="ng-dp-social-body" onClick={() => !editing && setEditing(true)}>
             {editing ? (
-              <InlineText
-                tag="strong"
-                value={author}
-                placeholder="Name..."
-                onCommit={(v) => onChange({ ...data, author: v })}
-              />
+              <InlineText tag="p" value={text} placeholder="Write LinkedIn post..." onCommit={(v) => onChange({ ...data, text: v })} />
+            ) : (
+              <p className="ng-dp-social-copy">{renderSocialRichText(text)}</p>
+            )}
+          </div>
+
+          <div
+            className="ng-dp-social-media ng-li-media ng-direct-media-drop"
+            onClick={() => setDlg('mediaUrl')}
+            title="Click or drop image"
+            ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, mediaUrl: u }))}
+          >
+            {mediaUrl ? (
+              <img src={mediaUrl} alt="LinkedIn post attachment" />
+            ) : (
+              <div className="ng-social-media-empty">Click or drop image</div>
+            )}
+          </div>
+
+          <div className="ng-li-stats">
+            <span>👍💡❤️ {likes}</span>
+            <span>{comments} comments · {reposts} reposts</span>
+          </div>
+          <div className="ng-li-actions">
+            <span>👍 Like</span>
+            <span>💬 Comment</span>
+            <span>🔁 Repost</span>
+            <span>➤ Send</span>
+          </div>
+        </div>
+        {mediaDialog}
+      </div>
+    );
+  }
+
+  if (platform === 'instagram') {
+    return (
+      <div className="ng-dp-social-wrap">
+        {platformBar}
+        <div className="ng-dp-social-card ng-dp-social-ig">
+          <div className="ng-ig-head">
+            <div
+              className="ng-dp-social-avatar ng-ig-avatar ng-direct-media-drop"
+              onClick={() => setDlg('avatarUrl')}
+              title="Click or drop avatar"
+              ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, avatarUrl: u }))}
+            >
+              {avatarUrl ? <img src={avatarUrl} alt={author} /> : <span>{(author || 'U')[0]?.toUpperCase()}</span>}
+            </div>
+            {editing ? (
+              <InlineText tag="strong" value={author} placeholder="User Name..." onCommit={(v) => onChange({ ...data, author: v })} />
             ) : (
               <strong>{author}</strong>
             )}
-            <svg className="ng-dp-verified" width="16" height="16" viewBox="0 0 24 24" fill="#1d9bf0" aria-label="Verified">
-              <path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z" />
-            </svg>
+            <span className="ng-ig-more">•••</span>
           </div>
+
+          <div
+            className="ng-ig-media ng-direct-media-drop"
+            onClick={() => setDlg('mediaUrl')}
+            title="Click or drop photo"
+            ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, mediaUrl: u }))}
+          >
+            {mediaUrl ? (
+              <img src={mediaUrl} alt="Instagram post media" />
+            ) : (
+              <div className="ng-social-media-empty">Click or drop image</div>
+            )}
+          </div>
+
+          <div className="ng-ig-actions">
+            <div className="ng-ig-left">
+              <span>❤️</span>
+              <span>💬</span>
+              <span>➤</span>
+            </div>
+            <div className="ng-ig-dots">
+              <i /><i className="is-on" /><i />
+            </div>
+            <span>🔖</span>
+          </div>
+
+          <div className="ng-ig-body" onClick={() => !editing && setEditing(true)}>
+            <div className="ng-ig-likes">{likes} likes</div>
+            {editing ? (
+              <InlineText tag="p" value={text} placeholder="Write Instagram caption..." onCommit={(v) => onChange({ ...data, text: v })} />
+            ) : (
+              <p className="ng-ig-cap">
+                <strong>{author}</strong> {renderSocialRichText(text)}
+              </p>
+            )}
+            <div className="ng-ig-comments">View all {comments} comments</div>
+            <div className="ng-ig-time">{timestamp}</div>
+          </div>
+        </div>
+        {mediaDialog}
+      </div>
+    );
+  }
+
+  return (
+    <div className="ng-dp-social-wrap">
+      {platformBar}
+      <div className="ng-dp-social-card">
+        <div className="ng-dp-social-top">
+          <div
+            className="ng-dp-social-avatar ng-direct-media-drop"
+            onClick={() => setDlg('avatarUrl')}
+            title="Click or drop avatar image"
+            ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, avatarUrl: u }))}
+          >
+            {avatarUrl ? <img src={avatarUrl} alt={author} /> : <span>{(author || 'A')[0]?.toUpperCase()}</span>}
+          </div>
+          <div className="ng-dp-social-identity">
+            <div className="ng-dp-social-name-row">
+              {editing ? (
+                <InlineText tag="strong" value={author} placeholder="Name..." onCommit={(v) => onChange({ ...data, author: v })} />
+              ) : (
+                <strong>{author}</strong>
+              )}
+              <svg className="ng-dp-verified" width="16" height="16" viewBox="0 0 24 24" fill="#1d9bf0" aria-label="Verified">
+                <path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z" />
+              </svg>
+            </div>
+            {editing ? (
+              <InlineText tag="small" className="ng-dp-muted" value={handle} placeholder="@handle..." onCommit={(v) => onChange({ ...data, handle: v })} />
+            ) : (
+              <small className="ng-dp-muted">{handle}</small>
+            )}
+          </div>
+          <span className="ng-dp-social-bird" aria-hidden="true" style={{ fontWeight: 800, fontSize: 16 }}>𝕏</span>
+        </div>
+
+        <div className="ng-dp-social-body" onClick={() => !editing && setEditing(true)}>
           {editing ? (
-            <InlineText
-              tag="small"
-              className="ng-dp-muted"
-              value={handle}
-              placeholder="@handle..."
-              onCommit={(v) => onChange({ ...data, handle: v })}
-            />
+            <InlineText tag="p" value={text} placeholder="Write your X post..." onCommit={(v) => onChange({ ...data, text: v })} />
           ) : (
-            <small className="ng-dp-muted">{handle}</small>
+            <p className="ng-dp-social-copy">{renderSocialRichText(text)}</p>
           )}
         </div>
-        <div className="ng-dp-pills">
-          <button
-            type="button"
-            className={`ng-dp-edit-toggle ${editing ? 'is-editing' : ''}`}
-            onClick={() => setEditing((v) => !v)}
-          >
-            {editing ? 'Done' : 'Edit'}
-          </button>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="ng-dp-social-bird" aria-hidden="true">
-            <path d="M22.46 6c-.77.35-1.6.58-2.46.69a4.3 4.3 0 0 0 1.88-2.38 8.59 8.59 0 0 1-2.72 1.04 4.28 4.28 0 0 0-7.29 3.9A12.14 12.14 0 0 1 3.15 4.9a4.28 4.28 0 0 0 1.32 5.71 4.24 4.24 0 0 1-1.94-.54v.05a4.28 4.28 0 0 0 3.43 4.2 4.3 4.3 0 0 1-1.93.07 4.28 4.28 0 0 0 4 2.97A8.59 8.59 0 0 1 2 19.54a12.12 12.12 0 0 0 6.56 1.92c7.88 0 12.2-6.53 12.2-12.2l-.01-.56A8.72 8.72 0 0 0 22.46 6z" />
-          </svg>
-        </div>
-      </div>
 
-      <div className="ng-dp-social-body" onClick={() => !editing && setEditing(true)}>
-        {editing ? (
-          <InlineText
-            tag="p"
-            value={text}
-            placeholder="Write your social post..."
-            onCommit={(v) => onChange({ ...data, text: v })}
-          />
+        {mediaUrl ? (
+          <div
+            className="ng-dp-social-media ng-direct-media-drop"
+            onClick={() => setDlg('mediaUrl')}
+            title="Click or drop image to replace"
+            ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, mediaUrl: u }))}
+          >
+            <img src={mediaUrl} alt="Post attachment" />
+            {editing && (
+              <button
+                type="button"
+                className="ng-direct-tile-del"
+                style={{ opacity: 1 }}
+                title="Remove image"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onChange({ ...data, mediaUrl: '' });
+                }}
+              >
+                ×
+              </button>
+            )}
+          </div>
         ) : (
-          <p className="ng-dp-social-copy">{renderSocialRichText(text)}</p>
+          editing && (
+            <button type="button" className="ng-dp-add-row" onClick={() => setDlg('mediaUrl')}>
+              + Add Post Image
+            </button>
+          )
         )}
       </div>
-
-      {mediaUrl ? (
-        <div
-          className="ng-dp-social-media ng-direct-media-drop"
-          onClick={() => setDlg('mediaUrl')}
-          title="Click or drop image to replace"
-          ref={(el) => bindMediaDrop(el, 'image/', (u) => onChange({ ...data, mediaUrl: u }))}
-        >
-          <img src={mediaUrl} alt="Post attachment" />
-          {editing && (
-            <button
-              type="button"
-              className="ng-direct-tile-del"
-              style={{ opacity: 1 }}
-              title="Remove image"
-              onClick={(e) => {
-                e.stopPropagation();
-                onChange({ ...data, mediaUrl: '' });
-              }}
-            >
-              ×
-            </button>
-          )}
-        </div>
-      ) : (
-        editing && (
-          <button type="button" className="ng-dp-add-row" onClick={() => setDlg('mediaUrl')}>
-            + Add Post Image
-          </button>
-        )
-      )}
-
-      {dlg && (
-        <MediaUrlDialog
-          title={dlg === 'avatarUrl' ? 'Set Avatar Image URL or Upload' : 'Set Post Image URL or Upload'}
-          placeholder="https://..."
-          initialUrl={dlg === 'avatarUrl' ? avatarUrl : mediaUrl}
-          onSave={(u) => onChange({ ...data, [dlg]: u })}
-          onClose={() => setDlg(null)}
-        />
-      )}
+      {mediaDialog}
     </div>
   );
 };
@@ -1127,37 +1484,50 @@ const DirectCollapsibleEditor: React.FC<{ data: Record<string, any>; onChange: (
   );
 };
 
-/* ── 16. Spoiler (User-defined label + full reveal/blur logic) ──── */
-const DEFAULT_SPOILER = { label: 'Spoiler', text: 'Hidden spoiler text — edit directly here.' };
+/* ── 16. Spoiler (Click-to-unblur + minimal form for user label) ── */
+const DEFAULT_SPOILER = { label: '', text: 'Hidden spoiler text — click to reveal.' };
 
 const DirectSpoilerEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const [revealed, setRevealed] = useState(true);
-  const label = data.label ?? DEFAULT_SPOILER.label;
+  const label = data.label ?? '';
   const text = data.text ?? DEFAULT_SPOILER.text;
 
   return (
-    <div className="ng-dp-card">
-      <div className="ng-dp-topbar" style={{ marginBottom: 6 }}>
-        <InlineText
-          tag="strong"
+    <div className="ng-dp-spoiler-wrap">
+      <div className="ng-dp-spoiler-form">
+        <input
+          type="text"
+          className="cdx-input ng-dp-spoiler-label-input"
           value={label}
-          placeholder="Spoiler title (e.g. Plot Twist)..."
-          onCommit={(nextLabel) => onChange({ ...data, label: nextLabel, text })}
+          placeholder="Optional spoiler label (e.g. Plot twist)..."
+          onChange={(e) => onChange({ ...data, label: e.target.value, text })}
         />
-        <button type="button" className="ng-dp-pill" onClick={() => setRevealed(!revealed)}>
-          {revealed ? 'Hide Preview' : 'Show'}
+        <button
+          type="button"
+          className="ng-dp-pill"
+          onClick={() => setRevealed((r) => !r)}
+        >
+          {revealed ? 'Blur Preview' : 'Reveal'}
         </button>
       </div>
-      <div className={revealed ? '' : 'ng-dp-blurred'} onClick={() => !revealed && setRevealed(true)}>
-        <InlineText
-          tag="p"
-          value={text}
-          placeholder="Hidden spoiler text..."
-          onCommit={(nextText) => onChange({ ...data, label, text: nextText })}
-        />
+      <div
+        className={`ng-dp-spoiler-clean${revealed ? ' is-revealed' : ''}`}
+        onClick={() => {
+          if (!revealed) setRevealed(true);
+        }}
+      >
+        {label.trim() && <span className="ng-dp-spoiler-user-label">{label}</span>}
+        <div className="ng-dp-spoiler-text">
+          <InlineText
+            tag="p"
+            value={text}
+            placeholder="Hidden spoiler text..."
+            onCommit={(nextText) => onChange({ ...data, label, text: nextText })}
+          />
+        </div>
       </div>
     </div>
   );
@@ -1585,7 +1955,30 @@ export function registerDirectMediaAndLayoutBlocks(): void {
     defaultData?: Record<string, any>;
     toHtml?: (data: Record<string, any>) => string;
   }> = [
-    { type: 'cover', label: 'Page Cover', icon: svg('<rect x="3" y="4" width="18" height="10" rx="2"/><line x1="3" y1="19" x2="15" y2="19"/>'), Editor: DirectCoverEditor },
+    {
+      type: 'cover',
+      label: 'Page Cover',
+      icon: svg('<rect x="3" y="4" width="18" height="10" rx="2"/><line x1="3" y1="19" x2="15" y2="19"/>'),
+      Editor: DirectCoverEditor,
+      toHtml: (d: Record<string, any>) => {
+        const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+        const img = d.coverUrl
+          ? `<div class="ng-dp-cover-img-wrap"><img src="${esc(String(d.coverUrl))}" alt="Page cover" /></div>`
+          : `<div class="ng-dp-cover-img-wrap ng-dp-cover-blank"></div>`;
+        let iconHtml = '';
+        if (d.showIcon !== false) {
+          const entry = d.iconId ? findIconEntry(String(d.iconId)) : undefined;
+          if (entry) {
+            iconHtml = `<span class="ng-dp-cover-icon">${iconEntryToSvgString(entry, 28)}</span>`;
+          } else if (d.icon) {
+            iconHtml = `<span class="ng-dp-cover-icon">${esc(String(d.icon))}</span>`;
+          }
+        }
+        const title = `<h3 class="ng-dp-cover-title">${esc(String(d.title || 'Page Title'))}</h3>`;
+        const sub = d.subtitle ? `<p class="ng-dp-cover-subtitle">${esc(String(d.subtitle))}</p>` : '';
+        return `<div class="ng-dp-cover">${img}<div class="ng-dp-cover-meta">${iconHtml}<div class="ng-dp-cover-headings">${title}${sub}</div></div></div>`;
+      },
+    },
     { type: 'frame', label: 'Device Frame', icon: svg('<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'), Editor: DirectFrameEditor, defaultData: { device: 'iphone' } },
     { type: 'carousel', label: 'Carousel', icon: svg('<rect x="5" y="4" width="14" height="16" rx="2"/><path d="M2 8v8M22 8v8"/>'), Editor: DirectCarouselEditor },
     { type: 'compare', label: 'Image Compare', icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="2" x2="12" y2="22"/>'), Editor: DirectCompareEditor },
@@ -1595,7 +1988,7 @@ export function registerDirectMediaAndLayoutBlocks(): void {
     { type: 'upload', label: 'File Upload', icon: svg('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>'), Editor: createDirectFileEditor('upload') },
     { type: 'attaches', label: 'Attachment', icon: svg('<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'), Editor: createDirectFileEditor('attaches') },
     { type: 'bookmark', label: 'Bookmark', icon: svg('<path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"/>'), defaultData: { title: 'Bookmark Title', description: 'Short summary of the linked resource.', url: 'https://example.com', image: '' }, Editor: DirectBookmarkEditor },
-    { type: 'social', label: 'Social Post', icon: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'), defaultData: DEFAULT_SOCIAL, Editor: DirectSocialEditor },
+    { type: 'social', label: 'Social Post', icon: svg('<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'), defaultData: DEFAULT_SOCIAL, Editor: DirectSocialEditor, toHtml: renderSocialBlockHtml },
     { type: 'slides', label: 'Slides', icon: svg('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'), defaultData: { slides: DEFAULT_SLIDES }, Editor: DirectSlidesEditor },
     { type: 'tabs', label: 'Tabs', icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="10"/>'), defaultData: { tabs: DEFAULT_TABS }, Editor: DirectTabsEditor },
     { type: 'accordion', label: 'Accordion', icon: svg('<rect x="3" y="4" width="18" height="5" rx="1"/><rect x="3" y="12" width="18" height="8" rx="1"/>'), defaultData: { items: DEFAULT_ACCORDION }, Editor: DirectAccordionEditor },
@@ -1607,13 +2000,9 @@ export function registerDirectMediaAndLayoutBlocks(): void {
       defaultData: DEFAULT_SPOILER,
       Editor: DirectSpoilerEditor,
       toHtml: (d: Record<string, any>) => {
-        const lbl = String(d.label || '').trim();
+        const lbl = String(d.label || '').trim().replace(/&/g, '&amp;').replace(/</g, '&lt;');
         const body = String(d.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>');
-        if (lbl) {
-          const safeLbl = lbl.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-          return `<details class="ng-dp-spoiler-details"><summary>${safeLbl}</summary><div class="ng-dp-spoiler-body"><p>${body}</p></div></details>`;
-        }
-        return `<div class="ng-dp-spoiler-clean" onclick="this.classList.toggle('is-revealed')"><p class="ng-dp-spoiler-text">${body}</p></div>`;
+        return `<div class="ng-dp-spoiler-clean" onclick="this.classList.toggle('is-revealed')">${lbl ? `<span class="ng-dp-spoiler-user-label">${lbl}</span>` : ''}<p class="ng-dp-spoiler-text">${body}</p></div>`;
       },
     },
     { type: 'cards', label: 'Feature Cards', icon: svg('<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>'), Editor: DirectCardsEditor },
