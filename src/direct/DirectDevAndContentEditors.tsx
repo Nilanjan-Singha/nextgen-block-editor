@@ -604,7 +604,7 @@ const DirectBrowserSupportEditor: React.FC<{ data: Record<string, any>; onChange
   </div>
 );
 
-/* ── 15. File Tree ──────────────────────────────────────────────── */
+/* ── 15. File Tree (Add Folders/Files Inside Any Folder OR Outside) */
 const DEFAULT_FILE_TREE = {
   root: 'project/',
   tree: 'src/\n  components/\n    Editor.tsx\n  main.tsx',
@@ -619,6 +619,27 @@ const DirectFileTreeEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
   const lines = rawTree.split('\n');
   const save = (nextLines: string[], nextRoot = rootName) =>
     onChange({ ...data, root: nextRoot, tree: nextLines.join('\n') });
+
+  const getIndent = (line: string) => {
+    const m = line.match(/^(\s*)/);
+    return m ? m[1].length : 0;
+  };
+
+  const insertInside = (idx: number, entry: string) => {
+    const parentIndent = getIndent(lines[idx]);
+    const child = `${' '.repeat(parentIndent + 2)}${entry}`;
+    const next = [...lines];
+    next.splice(idx + 1, 0, child);
+    save(next);
+  };
+
+  const shiftIndent = (idx: number, delta: number) => {
+    const cur = lines[idx];
+    const curIndent = getIndent(cur);
+    const nextIndent = Math.max(0, curIndent + delta);
+    const clean = cur.trimStart();
+    save(lines.map((x, k) => (k === idx ? `${' '.repeat(nextIndent)}${clean}` : x)));
+  };
 
   return (
     <div className="ng-dp-card">
@@ -636,14 +657,16 @@ const DirectFileTreeEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
           <button
             type="button"
             className="ng-dp-pill is-dashed"
-            onClick={() => save([...lines, '  new-folder/'])}
+            title="Add top-level folder"
+            onClick={() => save([...lines, 'new-folder/'])}
           >
             + Folder
           </button>
           <button
             type="button"
             className="ng-dp-pill is-dashed"
-            onClick={() => save([...lines, '  new-file.ts'])}
+            title="Add top-level file"
+            onClick={() => save([...lines, 'new-file.ts'])}
           >
             + File
           </button>
@@ -651,27 +674,76 @@ const DirectFileTreeEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
       </div>
       <div className="ng-dp-stack">
         {lines.map((line, i) => {
-          const trimmed = line.trim();
-          const isDir = trimmed.endsWith('/');
+          const indent = getIndent(line);
+          const clean = line.trimStart();
+          const isDir = clean.trim().endsWith('/');
           return (
-            <div key={i} className="ng-dp-list-row" style={{ fontFamily: 'var(--ng-font-mono, monospace)', fontSize: 13 }}>
+            <div
+              key={i}
+              className="ng-dp-list-row ng-dp-ft-row"
+              style={{
+                paddingLeft: `${Math.min(indent * 8, 96)}px`,
+                fontFamily: 'var(--ng-font-mono, monospace)',
+                fontSize: 13,
+              }}
+            >
               <span>{isDir ? '📁' : '📄'}</span>
               <input
                 type="text"
                 className="ng-dp-ft-input"
-                value={line}
-                onChange={(e) => save(lines.map((x, k) => (k === i ? e.target.value : x)))}
+                value={clean}
+                onChange={(e) =>
+                  save(lines.map((x, k) => (k === i ? `${' '.repeat(indent)}${e.target.value}` : x)))
+                }
               />
-              {lines.length > 1 && (
+              <div className="ng-dp-ft-actions">
                 <button
                   type="button"
-                  className="ng-dp-mini-x"
-                  title="Remove entry"
-                  onClick={() => save(lines.filter((_, k) => k !== i))}
+                  className="ng-db-icon-btn"
+                  title="Outdent (move outside folder)"
+                  onClick={() => shiftIndent(i, -2)}
                 >
-                  ×
+                  ←
                 </button>
-              )}
+                <button
+                  type="button"
+                  className="ng-db-icon-btn"
+                  title="Indent (move inside folder)"
+                  onClick={() => shiftIndent(i, 2)}
+                >
+                  →
+                </button>
+                {isDir && (
+                  <>
+                    <button
+                      type="button"
+                      className="ng-db-icon-btn"
+                      title="Add folder inside"
+                      onClick={() => insertInside(i, 'subfolder/')}
+                    >
+                      +📁
+                    </button>
+                    <button
+                      type="button"
+                      className="ng-db-icon-btn"
+                      title="Add file inside"
+                      onClick={() => insertInside(i, 'file.ts')}
+                    >
+                      +📄
+                    </button>
+                  </>
+                )}
+                {lines.length > 1 && (
+                  <button
+                    type="button"
+                    className="ng-dp-mini-x"
+                    title="Remove entry"
+                    onClick={() => save(lines.filter((_, k) => k !== i))}
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

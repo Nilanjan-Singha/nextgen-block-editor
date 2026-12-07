@@ -532,9 +532,13 @@ const DirectFaqEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) 
             )}
           </div>
           {editing ? (
-            <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
+            <div className="ng-dp-faq-ans">
+              <InlineText tag="p" className="ng-dp-muted" value={it.answer} placeholder="Answer..." onCommit={(answer) => update(i, { answer })} />
+            </div>
           ) : (
-            <p className="ng-dp-preview-p ng-dp-muted" style={{ marginTop: 4 }}>{it.answer}</p>
+            <div className="ng-dp-faq-ans">
+              <p className="ng-dp-preview-p ng-dp-muted">{it.answer}</p>
+            </div>
           )}
         </div>
       ))}

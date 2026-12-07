@@ -4,6 +4,7 @@ import { registerDirectMediaBlocks } from './DirectMediaEditors';
 import { registerDirectMediaAndLayoutBlocks } from './DirectMediaAndLayoutEditors';
 import { registerDirectInteractiveBlocks } from './DirectInteractiveEditors';
 import { registerDirectDevAndContentBlocks } from './DirectDevAndContentEditors';
+import { registerDirectExtraBlocks } from './DirectExtraBlocks';
 
 export { attachMagicUiEnhancer, applySavedFontFamily, type DemoFontId } from './magicUiEnhance';
 export { MediaUrlDialog, normalizeEmbedUrl, readFileAsDataUrl } from './DirectMediaEditors';
@@ -15,4 +16,5 @@ export function registerAllDirectBlocks(): void {
   registerDirectMediaAndLayoutBlocks();
   registerDirectInteractiveBlocks();
   registerDirectDevAndContentBlocks();
+  registerDirectExtraBlocks();
 }

@@ -27,15 +27,18 @@ const InlineText: React.FC<{
   onCommit: (next: string) => void;
 }> = ({ value, placeholder, className = '', tag = 'div', onCommit }) => {
   const Tag = tag;
+  const isMultiline = tag === 'p' || tag === 'div';
   const elRef = React.useRef<HTMLElement | null>(null);
 
   React.useLayoutEffect(() => {
     const el = elRef.current;
     if (!el) return;
-    if (document.activeElement !== el && el.textContent !== value) {
-      el.textContent = value;
+    const current = isMultiline ? el.innerText : el.textContent;
+    if (document.activeElement !== el && current !== value) {
+      if (isMultiline) el.innerText = value;
+      else el.textContent = value;
     }
-  }, [value]);
+  }, [value, isMultiline]);
 
   return (
     <Tag
@@ -44,10 +47,10 @@ const InlineText: React.FC<{
       contentEditable
       suppressContentEditableWarning
       data-placeholder={placeholder}
-      onInput={(e) => onCommit(e.currentTarget.textContent || '')}
-      onBlur={(e) => onCommit(e.currentTarget.textContent || '')}
+      onInput={(e) => onCommit((isMultiline ? e.currentTarget.innerText : e.currentTarget.textContent) || '')}
+      onBlur={(e) => onCommit((isMultiline ? e.currentTarget.innerText : e.currentTarget.textContent) || '')}
       onKeyDown={(e) => {
-        if (tag !== 'p' && tag !== 'div' && e.key === 'Enter') {
+        if (!isMultiline && e.key === 'Enter') {
           e.preventDefault();
           e.currentTarget.blur();
         }
@@ -1124,29 +1127,35 @@ const DirectCollapsibleEditor: React.FC<{ data: Record<string, any>; onChange: (
   );
 };
 
-/* ── 16. Spoiler ────────────────────────────────────────────────── */
+/* ── 16. Spoiler (Clean Minimal Blur — No "Click to reveal" text) ─ */
+const DEFAULT_SPOILER = { text: 'Hidden spoiler text — edit directly here.' };
+
 const DirectSpoilerEditor: React.FC<{ data: Record<string, any>; onChange: (d: any) => void }> = ({
   data,
   onChange,
 }) => {
   const [revealed, setRevealed] = useState(true);
   return (
-    <div className="ng-dp-card">
-      <div className="ng-dp-topbar">
-        <InlineText
-          tag="strong"
-          value={data.label || 'Spoiler Warning'}
-          placeholder="Spoiler label..."
-          onCommit={(label) => onChange({ ...data, label })}
-        />
-        <button type="button" className="ng-dp-pill" onClick={() => setRevealed(!revealed)}>
-          {revealed ? 'Blur Preview' : 'Reveal'}
+    <div
+      className={`ng-dp-spoiler-clean${revealed ? ' is-revealed' : ''}`}
+      onClick={() => !revealed && setRevealed(true)}
+    >
+      <div className="ng-dp-spoiler-toggle">
+        <button
+          type="button"
+          className="ng-dp-pill"
+          onClick={(e) => {
+            e.stopPropagation();
+            setRevealed(!revealed);
+          }}
+        >
+          {revealed ? 'Blur' : 'Show'}
         </button>
       </div>
       <div className={revealed ? '' : 'ng-dp-blurred'}>
         <InlineText
           tag="p"
-          value={data.text || 'Click here to edit hidden spoiler text.'}
+          value={data.text ?? DEFAULT_SPOILER.text}
           placeholder="Spoiler text..."
           onCommit={(text) => onChange({ ...data, text })}
         />
@@ -1575,6 +1584,7 @@ export function registerDirectMediaAndLayoutBlocks(): void {
     icon: string;
     Editor: React.FC<any>;
     defaultData?: Record<string, any>;
+    toHtml?: (data: Record<string, any>) => string;
   }> = [
     { type: 'cover', label: 'Page Cover', icon: svg('<rect x="3" y="4" width="18" height="10" rx="2"/><line x1="3" y1="19" x2="15" y2="19"/>'), Editor: DirectCoverEditor },
     { type: 'frame', label: 'Device Frame', icon: svg('<rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>'), Editor: DirectFrameEditor, defaultData: { device: 'iphone' } },
@@ -1591,7 +1601,15 @@ export function registerDirectMediaAndLayoutBlocks(): void {
     { type: 'tabs', label: 'Tabs', icon: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="9" y1="4" x2="9" y2="10"/>'), defaultData: { tabs: DEFAULT_TABS }, Editor: DirectTabsEditor },
     { type: 'accordion', label: 'Accordion', icon: svg('<rect x="3" y="4" width="18" height="5" rx="1"/><rect x="3" y="12" width="18" height="8" rx="1"/>'), defaultData: { items: DEFAULT_ACCORDION }, Editor: DirectAccordionEditor },
     { type: 'collapsible', label: 'Collapsible', icon: svg('<polyline points="6 9 12 15 18 9"/>'), Editor: DirectCollapsibleEditor },
-    { type: 'spoiler', label: 'Spoiler', icon: svg('<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/>'), Editor: DirectSpoilerEditor },
+    {
+      type: 'spoiler',
+      label: 'Spoiler',
+      icon: svg('<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><line x1="1" y1="1" x2="23" y2="23"/>'),
+      defaultData: DEFAULT_SPOILER,
+      Editor: DirectSpoilerEditor,
+      toHtml: (d: Record<string, any>) =>
+        `<div class="ng-dp-spoiler-clean" onclick="this.classList.toggle('is-revealed')"><p class="ng-dp-spoiler-text">${String(d.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p></div>`,
+    },
     { type: 'cards', label: 'Feature Cards', icon: svg('<rect x="3" y="4" width="8" height="16" rx="2"/><rect x="13" y="4" width="8" height="16" rx="2"/>'), Editor: DirectCardsEditor },
     { type: 'timeline', label: 'Timeline', icon: svg('<line x1="6" y1="4" x2="6" y2="20"/><circle cx="6" cy="7" r="2"/><circle cx="6" cy="17" r="2"/><line x1="11" y1="7" x2="20" y2="7"/><line x1="11" y1="17" x2="20" y2="17"/>'), Editor: DirectTimelineEditor },
     { type: 'steps', label: 'Steps', icon: svg('<line x1="10" y1="6" x2="21" y2="6"/><line x1="10" y1="12" x2="21" y2="12"/><line x1="10" y1="18" x2="21" y2="18"/><path d="M4 6h1v4M4 10h2M4 18h2"/>'), Editor: DirectStepsEditor },
@@ -1606,6 +1624,7 @@ export function registerDirectMediaAndLayoutBlocks(): void {
       icon: def.icon,
       defaultData: def.defaultData || {},
       Editor: def.Editor,
+      toHtml: def.toHtml,
     });
   });
 }

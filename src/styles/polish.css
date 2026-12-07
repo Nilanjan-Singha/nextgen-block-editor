@@ -2786,3 +2786,297 @@ kbd,
 .dark .editor-kanban-card {
   color: #f4f4f5 !important;
 }
+
+
+/* ==========================================================================
+   v1.2.2 Polish — Borderless Clean Wrappers, Dark Mode Cards, Buttons,
+   Bento Image+Text, Spoiler, Tabs Multiline, FAQ Answer Padding, FileTree
+   ========================================================================== */
+
+/* Remove double/heavy outer border across custom block containers */
+.editor-extra-card.ng-custom-block {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 2px 0 !important;
+}
+
+/* Preserve Shift+Enter / multiline breaks in Tabs and preview paragraphs */
+.ng-dp-preview-p,
+.ng-dp-tab-panel p,
+.editor-tab-panel p {
+  white-space: pre-wrap !important;
+}
+
+/* Dark mode card surfaces across Bento, Cards, Tiles, Kanban, Simple Cards */
+.dark .editor-bento-tile,
+.dark .ng-direct-bento-card,
+.dark .ng-dp-card,
+.dark .ng-dp-tile,
+.dark .ng-dp-simple-card,
+.dark .ng-dp-simple-testimonial,
+.dark .ng-dp-acc-item,
+.dark .ng-dp-kanban-col {
+  background: #141418 !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
+  color: #f4f4f5 !important;
+}
+
+.dark .editor-bento-tile.accent-indigo { background: color-mix(in srgb, #6366f1 16%, #141418) !important; }
+.dark .editor-bento-tile.accent-emerald { background: color-mix(in srgb, #10b981 16%, #141418) !important; }
+.dark .editor-bento-tile.accent-amber { background: color-mix(in srgb, #f59e0b 16%, #141418) !important; }
+.dark .editor-bento-tile.accent-rose { background: color-mix(in srgb, #f43f5e 16%, #141418) !important; }
+
+/* Bento Image + Text Card */
+.ng-db-imgtext {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.ng-db-imgtext-media {
+  width: 100%;
+  height: 148px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ng-border, #e4e4e7);
+}
+
+.ng-db-imgtext-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ng-direct-bento-add-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ng-direct-bento-add.is-compact {
+  min-height: 44px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Real Styled Buttons & Button Group */
+.ng-dp-btn-block {
+  padding: 4px 0;
+}
+
+.ng-dp-btn-row,
+.ng-dp-btn-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.ng-dp-btn-group-item {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ng-cta-real-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  padding: 9px 20px !important;
+  border-radius: 10px !important;
+  border: 1px solid var(--ng-foreground, #18181b);
+  background: var(--ng-foreground, #18181b);
+  color: var(--ng-background, #ffffff);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none !important;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+  transition: opacity 140ms ease, transform 120ms ease;
+}
+
+.ng-cta-real-btn:hover {
+  opacity: 0.9;
+}
+
+.ng-dp-hover-tools,
+.ng-dp-btn-mini-tools {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: var(--ng-card, #ffffff);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.ng-dp-btn-block:hover .ng-dp-hover-tools,
+.ng-dp-btn-block:focus-within .ng-dp-hover-tools,
+.ng-dp-btn-group-item:hover .ng-dp-btn-mini-tools,
+.ng-dp-btn-group-item:focus-within .ng-dp-btn-mini-tools {
+  opacity: 1;
+}
+
+/* Simple Testimonial */
+.ng-dp-simple-testimonial {
+  margin: 0;
+  padding: 20px 22px;
+  border-radius: 16px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: var(--ng-card, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ng-dp-st-stars {
+  color: #f59e0b;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+.ng-dp-st-quote {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.65;
+  color: var(--ng-foreground, #18181b);
+  white-space: pre-wrap;
+}
+
+.ng-dp-st-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Simple Card & Card Grid */
+.ng-dp-simple-card {
+  position: relative;
+  padding: 18px 20px;
+  border-radius: 16px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: var(--ng-card, #ffffff);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ng-dp-card-tools {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--ng-border, #e4e4e7);
+  background: color-mix(in srgb, var(--ng-card, #ffffff) 92%, transparent);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.ng-dp-simple-card:hover .ng-dp-card-tools,
+.ng-dp-simple-card:focus-within .ng-dp-card-tools {
+  opacity: 1;
+}
+
+.ng-dp-sc-icon {
+  font-size: 24px;
+  line-height: 1;
+  margin-bottom: 2px;
+}
+
+.ng-dp-sc-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.ng-dp-sc-desc {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ng-muted-foreground, #52525b);
+  white-space: pre-wrap;
+}
+
+.dark .ng-dp-sc-desc {
+  color: #a1a1aa;
+}
+
+.ng-dp-card-grid {
+  display: grid;
+  gap: 14px;
+}
+
+@media (max-width: 720px) {
+  .ng-dp-card-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Clean Minimal Spoiler (no "Click to reveal" text) */
+.ng-dp-spoiler-clean {
+  position: relative;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 65%, var(--ng-card, #ffffff));
+  cursor: pointer;
+}
+
+.ng-dp-spoiler-clean:not(.is-revealed) .ng-dp-spoiler-text {
+  filter: blur(7px);
+  user-select: none;
+  transition: filter 180ms ease;
+}
+
+.ng-dp-spoiler-clean.is-revealed .ng-dp-spoiler-text {
+  filter: none;
+}
+
+.ng-dp-spoiler-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.ng-dp-spoiler-clean:hover .ng-dp-spoiler-toggle,
+.ng-dp-spoiler-clean:focus-within .ng-dp-spoiler-toggle {
+  opacity: 1;
+}
+
+/* FAQ Answer Padding (Editor + BlockRenderer) */
+.ng-dp-faq-ans,
+.editor-faq-answer,
+.editor-faq-item > div,
+.editor-faq details > p {
+  margin-top: 8px !important;
+  padding: 10px 14px !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, var(--ng-muted, #f4f4f5) 55%, transparent);
+  line-height: 1.65 !important;
+}
+
+/* File Tree hover actions */
+.ng-dp-ft-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.35;
+  transition: opacity 120ms ease;
+}
+
+.ng-dp-ft-row:hover .ng-dp-ft-actions,
+.ng-dp-ft-row:focus-within .ng-dp-ft-actions {
+  opacity: 1;
+}

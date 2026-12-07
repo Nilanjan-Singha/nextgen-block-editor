@@ -240,6 +240,10 @@ export function blocksToHtml(data: EditorJSData | null | undefined): string {
   return data.blocks
     .map((block) => {
       const d = (block.data || {}) as Record<string, any>;
+      const customOverride = getRegisteredBlock(block.type);
+      if (customOverride?.toHtml) {
+        return customOverride.toHtml(d);
+      }
       if (
         block.type === 'header' ||
         block.type === 'h1' ||
