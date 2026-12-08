@@ -1779,7 +1779,6 @@ html[data-ng-theme] body {
 .nextgen-editor-article[data-ng-theme] {
   padding: 20px 24px;
   border-radius: calc(var(--ng-radius) + 2px);
-  border: 1px solid var(--ng-border);
 }
 
 [data-ng-theme='light'] {

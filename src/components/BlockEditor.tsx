@@ -44,6 +44,8 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
       accessNoticeText,
       showStats = true,
       showAiBar = false,
+      showOuterBorder = true,
+      showBlockBorders = false,
       coupledPreview = true,
       onAiRequest,
       className,
@@ -104,11 +106,13 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
     const [selectedTools, setSelectedTools] = useState<string[]>(() => {
       if (enabledTools && enabledTools.length > 0) return enabledTools;
       try {
+        const ver = localStorage.getItem('ng-enabled-tools-ver');
         const raw = localStorage.getItem('ng-enabled-tools');
-        if (raw) {
+        if (ver === '1.3' && raw) {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
         }
+        localStorage.setItem('ng-enabled-tools-ver', '1.3');
       } catch {
         // ignore
       }
@@ -577,6 +581,8 @@ export const BlockEditor = React.forwardRef<BlockEditorHandle, BlockEditorProps>
         data-ng-width={docWidth}
         data-ng-focus={focusMode ? 'true' : undefined}
         data-ng-font={editorMode === 'simple' ? simpleFont : undefined}
+        data-ng-outer-border={showOuterBorder ? 'true' : 'false'}
+        data-ng-block-borders={showBlockBorders ? 'true' : undefined}
         className={className ? `nextgen-editor-shell ${className}` : 'nextgen-editor-shell'}
       >
         {showAiBar && (

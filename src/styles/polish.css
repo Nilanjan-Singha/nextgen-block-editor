@@ -4713,20 +4713,175 @@ kbd,
   display: none !important;
 }
 
-/* 3. BlockRenderer Final Blog Output Padding */
+/* 3. BlockRenderer Final Blog Output Padding & Clean Spacing (No Double Gaps) */
 .nextgen-editor-article {
-  padding: 32px 36px 52px !important;
+  padding: 28px 32px 48px !important;
   box-sizing: border-box !important;
 }
 
 .nextgen-editor-article .ng-renderer-blocks {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
+}
+
+.nextgen-editor-article .ng-renderer-blocks > div:empty {
+  display: none !important;
+}
+
+.nextgen-editor-article .ng-renderer-blocks > div > * {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.nextgen-editor-article .ng-renderer-blocks > div:not(:first-child) > h1,
+.nextgen-editor-article .ng-renderer-blocks > div:not(:first-child) > h2,
+.nextgen-editor-article .ng-renderer-blocks > div:not(:first-child) > h3 {
+  margin-top: 10px !important;
 }
 
 @media (max-width: 720px) {
   .nextgen-editor-article {
     padding: 20px 16px 36px !important;
   }
+}
+
+/* Optional outer container border & per-block layout boundary borders */
+.nextgen-editor-shell[data-ng-outer-border='false'] {
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+}
+
+.nextgen-editor-article[data-ng-outer-border='false'] {
+  border: none !important;
+}
+
+.nextgen-editor-article[data-ng-outer-border='true'] {
+  border: 1px solid var(--ng-border, #e4e4e7) !important;
+  border-radius: 14px;
+  padding: 20px 24px;
+}
+
+.nextgen-editor-shell[data-ng-block-borders='true'] .ce-block {
+  outline: 1px dashed color-mix(in srgb, var(--ng-accent, #6366f1) 45%, var(--ng-border, #d4d4d8));
+  outline-offset: 2px;
+  border-radius: 8px;
+  transition: outline-color 120ms ease;
+}
+
+.nextgen-editor-shell[data-ng-block-borders='true'] .ce-block:hover {
+  outline-color: var(--ng-accent, #6366f1);
+}
+
+.nextgen-editor-article[data-ng-block-borders='true'] .ng-renderer-blocks > div {
+  outline: 1px dashed color-mix(in srgb, var(--ng-accent, #6366f1) 45%, var(--ng-border, #d4d4d8));
+  outline-offset: 3px;
+  border-radius: 8px;
+  padding: 4px 6px;
+  transition: outline-color 120ms ease;
+}
+
+.nextgen-editor-article[data-ng-block-borders='true'] .ng-renderer-blocks > div:hover {
+  outline-color: var(--ng-accent, #6366f1);
+}
+
+
+/* ==========================================================================
+   Single-Square Color Picker + Theme-Aware Light & Dark Card Coloring
+   (Bento Grid, Card, and Card Grid across Editor, Preview, and BlockRenderer)
+   ========================================================================== */
+
+.ng-color-square-picker {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1.5px solid var(--ng-border, #d4d4d8);
+  cursor: pointer;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+}
+
+.ng-color-square-picker input[type='color'] {
+  position: absolute;
+  inset: -4px;
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+
+/* Light mode custom card tint (Bento + Card + Card Grid) */
+.editor-bento .editor-bento-tile.has-custom-color,
+.ng-bento-draggable-grid .editor-bento-tile.has-custom-color,
+.ng-dp-simple-card.has-custom-color {
+  background: color-mix(in srgb, var(--card-accent) 13%, #ffffff) !important;
+  border-color: color-mix(in srgb, var(--card-accent) 42%, #e4e4e7) !important;
+}
+
+/* Dark mode default cards + custom card tint (Bento + Card + Card Grid) */
+.dark .editor-bento .editor-bento-tile,
+.dark .ng-bento-draggable-grid .editor-bento-tile,
+.dark .ng-dp-simple-card,
+[data-ng-theme='dark'] .editor-bento .editor-bento-tile,
+[data-ng-theme='dark'] .ng-bento-draggable-grid .editor-bento-tile,
+[data-ng-theme='dark'] .ng-dp-simple-card {
+  background: #18181b !important;
+  border-color: #27272a !important;
+  color: #fafafa;
+}
+
+.dark .editor-bento .editor-bento-tile.has-custom-color,
+.dark .ng-bento-draggable-grid .editor-bento-tile.has-custom-color,
+.dark .ng-dp-simple-card.has-custom-color,
+[data-ng-theme='dark'] .editor-bento .editor-bento-tile.has-custom-color,
+[data-ng-theme='dark'] .ng-bento-draggable-grid .editor-bento-tile.has-custom-color,
+[data-ng-theme='dark'] .ng-dp-simple-card.has-custom-color {
+  background: color-mix(in srgb, var(--card-accent) 22%, #18181b) !important;
+  border-color: color-mix(in srgb, var(--card-accent) 52%, #27272a) !important;
+  color: #fafafa !important;
+}
+
+.dark .ng-dp-simple-card .ng-dp-sc-title,
+[data-ng-theme='dark'] .ng-dp-simple-card .ng-dp-sc-title,
+.dark .editor-bento .ng-db-heading,
+[data-ng-theme='dark'] .editor-bento .ng-db-heading {
+  color: #fafafa !important;
+}
+
+.dark .ng-dp-simple-card .ng-dp-sc-desc,
+[data-ng-theme='dark'] .ng-dp-simple-card .ng-dp-sc-desc,
+.dark .editor-bento .ng-db-desc,
+[data-ng-theme='dark'] .editor-bento .ng-db-desc {
+  color: #d4d4d8 !important;
+}
+
+
+/* ==========================================================================
+   Hide closed Editor.js popovers completely (removes stray horizontal line/bar)
+   ========================================================================== */
+.ce-popover:not(.ce-popover--opened) {
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  min-width: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  padding: 0 !important;
+  pointer-events: none !important;
+}
+
+.ce-popover:not(.ce-popover--opened) > .ce-popover__container {
+  display: none !important;
+  opacity: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
 }

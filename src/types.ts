@@ -30,6 +30,10 @@ export interface BlockEditorProps {
   accessNoticeText?: string;
   showStats?: boolean;
   showAiBar?: boolean;
+  /** Render a visible border frame around the outer editor container div. Defaults to false. */
+  showOuterBorder?: boolean;
+  /** Render visible borders around each block's outer div for inspecting layout boundaries. Defaults to false. */
+  showBlockBorders?: boolean;
   /**
    * When true (default), settled blocks render live via BlockRenderer inline inside the editor,
    * with smooth edit/preview transitions, between-block '+' inserters, uniform '⋮⋮' block menus,
@@ -55,4 +59,8 @@ export interface BlockRendererProps {
   showPlaceholders?: boolean;
   /** Apply persisted block menu preferences (align, size, columns, width, etc.) from localStorage. Defaults to true. */
   applyStoredPrefs?: boolean;
+  /** Render a visible border frame around the outer renderer container div. Defaults to false. */
+  showOuterBorder?: boolean;
+  /** Render visible borders around each rendered block's outer div for inspecting layout boundaries. Defaults to false. */
+  showBlockBorders?: boolean;
 }

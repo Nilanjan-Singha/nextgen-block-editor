@@ -11,6 +11,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
   className,
   showPlaceholders = true,
   applyStoredPrefs = true,
+  showOuterBorder = false,
+  showBlockBorders = false,
 }) => {
   const bodyRef = useRef<HTMLDivElement>(null);
   const [progress, setProgress] = useState(0);
@@ -22,18 +24,23 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
 
   const renderedBlocks = useMemo(() => {
     const blocks = normalizedData?.blocks || [];
-    return blocks.map((block, idx) => {
-      const html = blocksToHtml({ blocks: [block] });
-      const isMedia =
-        block.type === 'image' ||
-        block.type === 'inlineImage' ||
-        block.type === 'simpleImage' ||
-        block.type === 'gif';
-      const attrs = applyStoredPrefs
-        ? prefsToDataAttrs(getBlockPrefs(getBlockPrefKey(block, idx)), isMedia)
-        : {};
-      return { key: block.id || `${block.type}-${idx}`, html, attrs };
-    });
+    return blocks
+      .map((block, idx) => {
+        const html = blocksToHtml({ blocks: [block] }).trim();
+        if (!html || /^<p>(\s|&nbsp;|<br\s*\/?>)*<\/p>$/i.test(html)) {
+          return null;
+        }
+        const isMedia =
+          block.type === 'image' ||
+          block.type === 'inlineImage' ||
+          block.type === 'simpleImage' ||
+          block.type === 'gif';
+        const attrs = applyStoredPrefs
+          ? prefsToDataAttrs(getBlockPrefs(getBlockPrefKey(block, idx)), isMedia)
+          : {};
+        return { key: block.id || `${block.type}-${idx}`, html, attrs };
+      })
+      .filter((b): b is NonNullable<typeof b> => b !== null);
   }, [normalizedData, applyStoredPrefs]);
 
   const combinedHtml = useMemo(
@@ -79,6 +86,8 @@ export const BlockRenderer: React.FC<BlockRendererProps> = ({
     <div
       ref={bodyRef}
       data-ng-theme={attrTheme}
+      data-ng-outer-border={showOuterBorder ? 'true' : 'false'}
+      data-ng-block-borders={showBlockBorders ? 'true' : undefined}
       className={className ? `article nextgen-editor-article ${className}` : 'article nextgen-editor-article'}
     >
       <div className="ng-reading-progress" aria-hidden="true">

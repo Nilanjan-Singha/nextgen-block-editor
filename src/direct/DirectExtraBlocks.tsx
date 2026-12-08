@@ -426,15 +426,17 @@ const DirectSimpleCardEditor: React.FC<{ data: Record<string, any>; onChange: (d
     onChange({ ...data, icon, showIcon, title, description, customColor, ...patch });
 
   const cardStyle: React.CSSProperties | undefined = customColor
-    ? {
-        background: `color-mix(in srgb, ${customColor} 14%, var(--ng-card, #ffffff))`,
-        borderColor: `color-mix(in srgb, ${customColor} 40%, var(--ng-border, #e4e4e7))`,
-      }
+    ? ({ '--card-accent': customColor } as React.CSSProperties)
     : undefined;
 
   return (
-    <div className="ng-dp-simple-card" style={cardStyle}>
-      <div className="ng-dp-card-tools" onClick={(e) => e.stopPropagation()}>
+    <div className={`ng-dp-simple-card${customColor ? ' has-custom-color' : ''}`} style={cardStyle}>
+      <div
+        className="ng-dp-card-tools"
+        onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           className="ng-db-icon-btn"
@@ -443,25 +445,30 @@ const DirectSimpleCardEditor: React.FC<{ data: Record<string, any>; onChange: (d
         >
           {showIcon ? '😀' : '+😀'}
         </button>
-        {CARD_SWATCHES.map((sw) => (
-          <button
-            key={sw.id}
-            type="button"
-            className={`ng-db-dot${customColor === sw.hex ? ' is-active' : ''}`}
-            style={{ background: sw.hex }}
-            title={sw.label}
-            onClick={() => commit({ customColor: sw.id === 'neutral' ? '' : sw.hex })}
-          />
-        ))}
-        <input
-          type="color"
-          className="ng-db-color-input"
+        <label
+          className="ng-color-square-picker"
+          style={{ background: customColor || 'var(--ng-muted, #e4e4e7)' }}
           title="Pick card color"
-          value={customColor || '#6366f1'}
-          onClick={(e) => e.stopPropagation()}
-          onInput={(e) => commit({ customColor: (e.target as HTMLInputElement).value })}
-          onChange={(e) => commit({ customColor: e.target.value })}
-        />
+        >
+          <input
+            type="color"
+            value={customColor || '#6366f1'}
+            onMouseDown={(e) => e.stopPropagation()}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => commit({ customColor: e.target.value })}
+          />
+        </label>
+        {customColor && (
+          <button
+            type="button"
+            className="ng-db-icon-btn"
+            title="Reset to default color"
+            onClick={() => commit({ customColor: '' })}
+          >
+            ↺
+          </button>
+        )}
       </div>
       {showIcon && (
         <div className="ng-dp-sc-icon">
@@ -486,10 +493,9 @@ function renderSimpleCardHtml(d: Record<string, any>): string {
   const icon = escHtml(d.icon ?? DEFAULT_SIMPLE_CARD.icon);
   const title = escHtml(d.title ?? DEFAULT_SIMPLE_CARD.title);
   const desc = escHtml(d.description ?? DEFAULT_SIMPLE_CARD.description).replace(/\n/g, '<br>');
-  const styleAttr = d.customColor
-    ? ` style="background:color-mix(in srgb, ${escHtml(d.customColor)} 14%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${escHtml(d.customColor)} 40%, var(--ng-border, #e4e4e7));"`
-    : '';
-  return `<div class="ng-dp-simple-card"${styleAttr}>${showIcon && icon ? `<div class="ng-dp-sc-icon">${icon}</div>` : ''}<h4 class="ng-dp-sc-title">${title}</h4><p class="ng-dp-sc-desc">${desc}</p></div>`;
+  const hasColor = Boolean(d.customColor);
+  const styleAttr = hasColor ? ` style="--card-accent:${escHtml(d.customColor)};"` : '';
+  return `<div class="ng-dp-simple-card${hasColor ? ' has-custom-color' : ''}"${styleAttr}>${showIcon && icon ? `<div class="ng-dp-sc-icon">${icon}</div>` : ''}<h4 class="ng-dp-sc-title">${title}</h4><p class="ng-dp-sc-desc">${desc}</p></div>`;
 }
 
 /* ── 5. Upgraded Card Grid (Cols selector + Color Picker + Dotted +) */
@@ -540,14 +546,16 @@ const DirectCardGridEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
       <div className="ng-dp-card-grid" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         {cards.map((c, i) => {
           const style: React.CSSProperties | undefined = c.customColor
-            ? {
-                background: `color-mix(in srgb, ${c.customColor} 14%, var(--ng-card, #ffffff))`,
-                borderColor: `color-mix(in srgb, ${c.customColor} 40%, var(--ng-border, #e4e4e7))`,
-              }
+            ? ({ '--card-accent': c.customColor } as React.CSSProperties)
             : undefined;
           return (
-            <div key={i} className="ng-dp-simple-card" style={style}>
-              <div className="ng-dp-card-tools" onClick={(e) => e.stopPropagation()}>
+            <div key={i} className={`ng-dp-simple-card${c.customColor ? ' has-custom-color' : ''}`} style={style}>
+              <div
+                className="ng-dp-card-tools"
+                onMouseDown={(e) => e.stopPropagation()}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   className="ng-db-icon-btn"
@@ -556,15 +564,30 @@ const DirectCardGridEditor: React.FC<{ data: Record<string, any>; onChange: (d: 
                 >
                   {c.showIcon !== false ? '😀' : '+😀'}
                 </button>
-                <input
-                  type="color"
-                  className="ng-db-color-input"
+                <label
+                  className="ng-color-square-picker"
+                  style={{ background: c.customColor || 'var(--ng-muted, #e4e4e7)' }}
                   title="Pick card color"
-                  value={c.customColor || '#6366f1'}
-                  onClick={(e) => e.stopPropagation()}
-                  onInput={(e) => update(i, { customColor: (e.target as HTMLInputElement).value })}
-                  onChange={(e) => update(i, { customColor: e.target.value })}
-                />
+                >
+                  <input
+                    type="color"
+                    value={c.customColor || '#6366f1'}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => update(i, { customColor: e.target.value })}
+                  />
+                </label>
+                {c.customColor && (
+                  <button
+                    type="button"
+                    className="ng-db-icon-btn"
+                    title="Reset to default color"
+                    onClick={() => update(i, { customColor: '' })}
+                  >
+                    ↺
+                  </button>
+                )}
                 {cards.length > 1 && (
                   <button
                     type="button"
@@ -620,10 +643,9 @@ function renderCardGridHtml(d: Record<string, any>): string {
     Array.isArray(d.cards) && d.cards.length ? d.cards : DEFAULT_CARD_GRID.cards;
   const inner = cards
     .map((c) => {
-      const styleAttr = c.customColor
-        ? ` style="background:color-mix(in srgb, ${escHtml(c.customColor)} 14%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${escHtml(c.customColor)} 40%, var(--ng-border, #e4e4e7));"`
-        : '';
-      return `<div class="ng-dp-simple-card"${styleAttr}>${c.showIcon !== false && c.icon ? `<div class="ng-dp-sc-icon">${escHtml(c.icon)}</div>` : ''}<h4 class="ng-dp-sc-title">${escHtml(c.title || '')}</h4><p class="ng-dp-sc-desc">${escHtml(c.subtitle || '').replace(/\n/g, '<br>')}</p></div>`;
+      const hasColor = Boolean(c.customColor);
+      const styleAttr = hasColor ? ` style="--card-accent:${escHtml(c.customColor)};"` : '';
+      return `<div class="ng-dp-simple-card${hasColor ? ' has-custom-color' : ''}"${styleAttr}>${c.showIcon !== false && c.icon ? `<div class="ng-dp-sc-icon">${escHtml(c.icon)}</div>` : ''}<h4 class="ng-dp-sc-title">${escHtml(c.title || '')}</h4><p class="ng-dp-sc-desc">${escHtml(c.subtitle || '').replace(/\n/g, '<br>')}</p></div>`;
     })
     .join('');
   return `<div class="ng-dp-card-grid" style="grid-template-columns:repeat(${cols},minmax(0,1fr));">${inner}</div>`;

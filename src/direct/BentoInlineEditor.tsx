@@ -240,16 +240,17 @@ const BentoDirectEditor: React.FC<{
           const colSpan = isResizing ? resizingState.colSpan : Math.max(1, tile.colSpan || 1);
           const rowSpan = isResizing ? resizingState.rowSpan : Math.max(1, tile.rowSpan || 1);
 
+          const resolvedAccentHex =
+            tile.customColor ||
+            (tile.accent && tile.accent !== 'neutral'
+              ? ACCENT_SWATCHES.find((s) => s.id === tile.accent)?.hex || ''
+              : '');
+          const hasCustomColor = Boolean(resolvedAccentHex) && !isCoverImage;
+
           const cardStyle: React.CSSProperties = {
             gridColumn: `span ${colSpan}`,
             gridRow: `span ${rowSpan}`,
-            ...(tile.customColor && !isCoverImage
-              ? ({
-                  '--bento-tint': tile.customColor,
-                  background: `color-mix(in srgb, ${tile.customColor} 16%, var(--ng-card, #ffffff))`,
-                  borderColor: `color-mix(in srgb, ${tile.customColor} 45%, var(--ng-border, #e4e4e7))`,
-                } as React.CSSProperties)
-              : {}),
+            ...(hasCustomColor ? ({ '--card-accent': resolvedAccentHex } as React.CSSProperties) : {}),
           };
 
           return (
@@ -257,9 +258,9 @@ const BentoDirectEditor: React.FC<{
               key={idx}
               className={`editor-bento-tile ng-direct-bento-card ${
                 isCoverImage ? 'is-image' : isImageText ? 'is-image-text' : 'is-text'
-              } ${accentCls}${dragIdx === idx ? ' is-drag-over' : ''}${dragSourceIdx === idx ? ' is-dragging' : ''}${
-                isResizing ? ' is-resizing' : ''
-              }`}
+              }${hasCustomColor ? ' has-custom-color' : ''}${dragIdx === idx ? ' is-drag-over' : ''}${
+                dragSourceIdx === idx ? ' is-dragging' : ''
+              }${isResizing ? ' is-resizing' : ''}`}
               style={cardStyle}
               ref={(el) => {
                 if (!el) return;
@@ -331,36 +332,41 @@ const BentoDirectEditor: React.FC<{
                   ⋮⋮
                 </span>
                 {!isCoverImage && (
-                  <div className="ng-direct-bento-swatches">
-                    {ACCENT_SWATCHES.map((sw) => (
-                      <button
-                        key={sw.id}
-                        type="button"
-                        className={`ng-db-dot${tile.accent === sw.id && !tile.customColor ? ' is-active' : ''}`}
-                        style={{ background: sw.hex }}
-                        title={`Color: ${sw.label}`}
-                        onClick={() => updateTile(idx, { accent: sw.id, customColor: undefined })}
+                  <div
+                    className="ng-direct-bento-swatches"
+                    onMouseDown={(e) => e.stopPropagation()}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <label
+                      className="ng-color-square-picker"
+                      style={{ background: resolvedAccentHex || 'var(--ng-muted, #e4e4e7)' }}
+                      title="Pick card color"
+                    >
+                      <input
+                        type="color"
+                        value={resolvedAccentHex || '#6366f1'}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => e.stopPropagation()}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) =>
+                          updateTile(idx, {
+                            customColor: e.target.value,
+                            accent: 'neutral',
+                          })
+                        }
                       />
-                    ))}
-                    <input
-                      type="color"
-                      className="ng-db-color-input"
-                      title="Pick custom card color"
-                      value={tile.customColor || '#6366f1'}
-                      onClick={(e) => e.stopPropagation()}
-                      onInput={(e) =>
-                        updateTile(idx, {
-                          customColor: (e.target as HTMLInputElement).value,
-                          accent: 'neutral',
-                        })
-                      }
-                      onChange={(e) =>
-                        updateTile(idx, {
-                          customColor: e.target.value,
-                          accent: 'neutral',
-                        })
-                      }
-                    />
+                    </label>
+                    {hasCustomColor && (
+                      <button
+                        type="button"
+                        className="ng-db-icon-btn"
+                        title="Reset to default color"
+                        onClick={() => updateTile(idx, { customColor: undefined, accent: 'neutral' })}
+                      >
+                        ↺
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -550,24 +556,28 @@ function renderBentoToHtml(d: BentoBlockData): string {
   const tiles = Array.isArray(d.tiles) && d.tiles.length ? d.tiles : DEFAULT_BENTO.tiles;
   const inner = tiles
     .map((t) => {
-      const accentCls = t.accent && t.accent !== 'neutral' ? ` accent-${escHtml(t.accent)}` : '';
+      const resolvedHex =
+        t.customColor ||
+        (t.accent && t.accent !== 'neutral'
+          ? ACCENT_SWATCHES.find((s) => s.id === t.accent)?.hex || ''
+          : '');
+      const hasColor = Boolean(resolvedHex) && t.kind !== 'image';
+      const colorCls = hasColor ? ' has-custom-color' : '';
       const spanParts: string[] = [];
       if (t.colSpan && t.colSpan > 1) spanParts.push(`grid-column:span ${Math.min(4, Math.max(1, t.colSpan))};`);
       if (t.rowSpan && t.rowSpan > 1) spanParts.push(`grid-row:span ${Math.min(3, Math.max(1, t.rowSpan))};`);
-      if (t.customColor && t.kind !== 'image') {
-        spanParts.push(
-          `background:color-mix(in srgb, ${escHtml(t.customColor)} 16%, var(--ng-card, #ffffff));border-color:color-mix(in srgb, ${escHtml(t.customColor)} 45%, var(--ng-border, #e4e4e7));`
-        );
+      if (hasColor) {
+        spanParts.push(`--card-accent:${escHtml(resolvedHex)};`);
       }
       const styleAttr = spanParts.length ? ` style="${spanParts.join('')}"` : '';
       if (t.kind === 'image' && t.url) {
-        return `<article class="editor-bento-tile is-image${accentCls}"${styleAttr}><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" />${t.title ? `<div class="editor-bento-caption">${escHtml(t.title)}</div>` : ''}</article>`;
+        return `<article class="editor-bento-tile is-image"${styleAttr}><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" />${t.title ? `<div class="editor-bento-caption">${escHtml(t.title)}</div>` : ''}</article>`;
       }
       const iconHtml = t.showIcon && t.icon ? `<div class="ng-db-tile-icon">${escHtml(t.icon)}</div>` : '';
       if (t.kind === 'image-text' && t.url) {
-        return `<article class="editor-bento-tile is-image-text${accentCls}"${styleAttr}><div class="ng-db-imgtext"><div class="ng-db-imgtext-media"><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" /></div><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></div></article>`;
+        return `<article class="editor-bento-tile is-image-text${colorCls}"${styleAttr}><div class="ng-db-imgtext"><div class="ng-db-imgtext-media"><img src="${escHtml(t.url)}" alt="${escHtml(t.title || '')}" /></div><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></div></article>`;
       }
-      return `<article class="editor-bento-tile is-text${accentCls}"${styleAttr}><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></article>`;
+      return `<article class="editor-bento-tile is-text${colorCls}"${styleAttr}><div class="ng-db-body">${iconHtml}${t.title ? `<h3 class="ng-db-heading">${escHtml(t.title)}</h3>` : ''}${t.text ? `<p class="ng-db-desc">${escHtml(t.text).replace(/\n/g, '<br>')}</p>` : ''}</div></article>`;
     })
     .join('');
   return `<div class="editor-bento ng-bento-draggable-grid">${inner}</div>`;
